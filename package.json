@@ -1,0 +1,53 @@
+{
+  "name": "controle-gastos",
+  "productName": "Controle de Gastos",
+  "version": "1.0.0",
+  "description": "Controle financeiro mensal e relatório do mês, com dados locais em JSON.",
+  "main": "./out/main/index.js",
+  "author": "Jhonathan",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "preview": "electron-vite preview",
+    "preview:web": "vite build --config vite.web.config.ts",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
+    "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "zod": "4.3.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@fontsource-variable/inter": "5.3.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "22.20.7",
+    "@vitejs/plugin-vue": "6.0.11",
+    "@vue/eslint-config-typescript": "14.9.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-vue": "10.13.0",
+    "lucide-vue-next": "1.0.0",
+    "pinia": "3.0.4",
+    "prettier": "3.10.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "7.3.8",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2",
+    "vue": "3.5.46",
+    "vue-router": "4.6.4",
+    "vue-tsc": "3.3.14"
+  }
+}

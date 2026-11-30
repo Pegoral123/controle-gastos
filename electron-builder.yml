@@ -1,0 +1,27 @@
+appId: br.jhonathan.controlegastos
+productName: Controle de Gastos
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  - resources/**
+  - package.json
+asarUnpack:
+  - resources/**
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Controle de Gastos
+  uninstallDisplayName: Controle de Gastos
+  deleteAppDataOnUninstall: false

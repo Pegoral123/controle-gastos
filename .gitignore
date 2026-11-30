@@ -1,0 +1,9 @@
+node_modules/
+out/
+dist/
+# Dados pessoais: nunca versionar
+data/
+data-dev/
+financas*.json
+*.log
+*.tsbuildinfo

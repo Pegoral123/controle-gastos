@@ -1,0 +1,333 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* Direção B — Painel. Hierarquia por tipografia e espaço; uma cor de destaque só para
+   botão primário, foco, toggle ligado, valor da sobra, fatia "livre" e item ativo da navegação. */
+
+:root,
+:root.dark {
+  color-scheme: dark;
+  --bg: #121212;
+  --surface: #181818;
+  --surface-2: #1e1e1e;
+  --line: #222222;
+  --line-strong: #2a2a2a;
+  --border: #333333;
+  --text: #ededed;
+  --text-2: #a1a1a1;
+  --text-3: #8c8c8c;
+  --accent: #34c3a0;
+  --on-accent: #0b1f1a;
+  --bar-out: #5e5e5e;
+  --bar-save: #9a9a9a;
+  --overlay: rgb(0 0 0 / 0.6);
+}
+:root.light {
+  color-scheme: light;
+  --bg: #fafaf9;
+  --surface: #ffffff;
+  --surface-2: #f0f0ee;
+  --line: #e7e7e5;
+  --line-strong: #dadad7;
+  --border: #cfcfcc;
+  --text: #171717;
+  --text-2: #525252;
+  --text-3: #6b6b6b;
+  --accent: #0b7a63;
+  --on-accent: #ffffff;
+  --bar-out: #8a8a8a;
+  --bar-save: #c4c4c4;
+  --overlay: rgb(0 0 0 / 0.35);
+}
+:root {
+  --font: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --fs-display: 40px;
+  --fs-title: 28px;
+  --fs-body: 14px;
+  --fs-small: 12px;
+  --space: 8px;
+  --radius: 6px;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-border: var(--border);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-bar-out: var(--bar-out);
+  --color-bar-save: var(--bar-save);
+  --font-sans: var(--font);
+  --radius-ui: var(--radius);
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: var(--fs-body);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='month']::-webkit-calendar-picker-indicator {
+    opacity: 0.6;
+    cursor: pointer;
+  }
+  .dark input[type='date']::-webkit-calendar-picker-indicator,
+  .dark input[type='month']::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+}
+
+/* ---------- números ---------- */
+@utility num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- títulos ---------- */
+@utility section-title {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+@utility page-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+@utility caption {
+  font-size: var(--fs-small);
+  color: var(--text-3);
+}
+
+/* ---------- botões ---------- */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  background: transparent;
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+@utility btn-primary {
+  @apply btn;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+@utility btn-secondary {
+  @apply btn;
+  border-color: var(--border);
+  color: var(--text);
+  &:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
+}
+@utility btn-text {
+  @apply btn;
+  padding: 0 8px;
+  color: var(--text-2);
+  &:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+}
+@utility icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  &:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+@utility kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: inherit;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text-2);
+}
+
+/* ---------- campos ---------- */
+@utility field {
+  height: 36px;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  &::placeholder {
+    color: var(--text-3);
+  }
+  &:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  &:disabled {
+    opacity: 0.6;
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--text);
+  }
+}
+@utility label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* ---------- listas ---------- */
+@utility list-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  &:hover,
+  &:focus-within {
+    background: var(--surface);
+  }
+}
+/* Ações da linha: sem ocupar espaço até o hover/foco. Largura zero (e não visibility:hidden)
+   para que o Tab continue alcançando os botões: ao focar um deles, a linha mostra as ações. */
+@utility row-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+/* Fora de @layer de propósito: precisa vencer o utilitário row-actions (camada utilities). */
+.list-row:hover .row-actions,
+.list-row:focus-within .row-actions,
+.show-actions:hover .row-actions,
+.show-actions:focus-within .row-actions {
+  max-width: 360px;
+  overflow: visible;
+  opacity: 1;
+}
+.accent {
+  color: var(--accent);
+}
+
+/* ---------- tabelas ---------- */
+@utility data-table {
+  width: 100%;
+  border-collapse: collapse;
+  & th {
+    font-size: var(--fs-small);
+    font-weight: 500;
+    color: var(--text-3);
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  & th.num {
+    text-align: right;
+  }
+  & td {
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  & tfoot td {
+    font-weight: 600;
+    border-bottom: 0;
+    border-top: 1px solid var(--line-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+textarea.autosize {
+  field-sizing: content;
+  min-height: 7rem;
+}
