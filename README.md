@@ -8,10 +8,14 @@ Substitui o modelo do bloco de notas. Os dados ficam num JSON local, com backup 
 Pré-requisito: Node.js 22 ou mais novo.
 
 ```bash
-npm install
+npm install        # instala as dependências e já baixa o Electron (script postinstall)
 npm run dev        # abre o app em modo desenvolvimento (dados separados em data-dev/)
 npm run dist:win   # gera o instalador em dist/Controle de Gastos Setup 1.0.0.exe
 ```
+
+O `npm install` baixa o Electron pelo script `postinstall` (`install-electron`). Se o `npm run dev`
+parar com "Electron uninstall", rode `npx install-electron` na pasta do projeto e confira com
+`Test-Path node_modules\electron\path.txt` no PowerShell (tem que dar `True`).
 
 O instalador cria o atalho na área de trabalho e no menu Iniciar. Como o app não tem assinatura
 digital, o Windows SmartScreen pode avisar na primeira vez: "Mais informações" → "Executar assim mesmo".

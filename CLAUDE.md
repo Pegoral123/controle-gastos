@@ -13,6 +13,8 @@ Estado atual: todas as fases implementadas, exceto o importador do .txt antigo (
 - zod v4 para validar o JSON ao ler e antes de gravar
 - Vitest; ESLint (flat config) + Prettier
 - electron-builder (NSIS com atalho na área de trabalho e no menu Iniciar)
+- O pacote `electron` 45 não baixa o programa no `npm install`, só traz o comando `install-electron`:
+  o script `postinstall` do `package.json` chama esse comando.
 - Dependência de produção: só `zod` (o main usa em tempo de execução). O resto vai compilado na interface.
 
 ## Regras de arquitetura

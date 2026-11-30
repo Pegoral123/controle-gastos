@@ -19,7 +19,8 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dist:win": "npm run build && electron-builder --win"
+    "dist:win": "npm run build && electron-builder --win",
+    "postinstall": "install-electron"
   },
   "dependencies": {
     "zod": "4.3.5"
