@@ -124,7 +124,14 @@ Gráficos (`charts.ts`, tela `ChartsView.vue`):
 - Marcar um gasto como pago grava `paidAt` = hoje (editável no selo "pago em"); desmarcar apaga.
 - Alertas de vencimento usam `dueDate` (gasto sem vencimento não gera alerta).
 - "Transformar em conta fixa" cria a conta a partir do mês seguinte e liga o lançamento original.
-- Meta nova entra nos meses abertos a partir do mês atual. Metas e categorias são arquivadas, nunca apagadas.
+- Meta nova entra nos meses abertos a partir do mês atual. Categorias são só arquivadas, nunca apagadas.
+- Metas (`goals.ts`): arquivar tira a meta dos meses abertos a partir do mês atual, exceto onde o registro
+  já tem andamento (status ≠ "sem avanço") ou nota: ali fica como histórico, com "arquivada" ao lado do
+  título no Mês, no Relatório e no texto copiado. Meses anteriores e fechados não mudam. A mesma regra roda
+  ao carregar os dados (idempotente). "Desfazer" devolve os registros nas mesmas posições; Reativar põe a
+  meta no fim e a recoloca nos meses abertos como "sem avanço".
+- Excluir meta apaga a meta e os registros dela em todos os meses, inclusive fechados (sem `goalCheck`
+  órfão). Sem modal: aviso com "Desfazer", que devolve tudo nas mesmas posições.
 - Mês fechado fica só leitura e pode ser reaberto; seções vazias não aparecem no resumo.
 
 ## UX / UI — Direção B (Painel)
@@ -157,7 +164,7 @@ Spec completo em `docs/REDESIGN-B.md`, mockups em `docs/redesign/`. Regras que n
 ## Testes
 
 - `src/shared/__tests__/`: dinheiro, datas, cálculos (teste de aceitação com valores FICTÍCIOS), mês, migração, CSV,
-  gráficos (`charts.test.ts`) e rótulos (`labels.test.ts`).
+  gráficos (`charts.test.ts`), rótulos (`labels.test.ts`) e metas (`goals.test.ts`).
 - `src/main/storage/__tests__/`: escrita atômica, rotação de backups, arquivo corrompido, restauração, importação.
 - Nunca usar valores reais do usuário em testes ou fixtures.
 

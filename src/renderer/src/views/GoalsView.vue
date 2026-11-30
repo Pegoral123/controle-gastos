@@ -61,14 +61,19 @@ function saveEdit(): void {
   }
   editingId.value = null
 }
+function removeEditing(id: string): void {
+  editingId.value = null
+  store.removeGoal(id)
+}
 </script>
 
 <template>
   <div class="page">
     <h1 class="page-title">Metas</h1>
     <p class="mt-2 text-ink-2">
-      Cada meta aparece no relatório dos meses abertos para você marcar o andamento. Arquivar tira a
-      meta dos próximos meses, mas o histórico continua.
+      Cada meta aparece no relatório dos meses abertos para você marcar o andamento. Arquivar para
+      de acompanhar a meta: ela sai deste mês em diante, e o histórico (meses com andamento ou nota)
+      continua. Excluir apaga a meta de todos os meses.
     </p>
 
     <section class="mt-10">
@@ -138,23 +143,29 @@ function saveEdit(): void {
                         class="field w-44"
                       />
                     </div>
-                    <button
-                      type="button"
-                      class="btn-text h-9"
-                      :disabled="i === 0"
-                      @click="store.moveGoal(g.id, -1)"
-                    >
-                      Subir
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-text h-9"
-                      :disabled="i === active.length - 1"
-                      @click="store.moveGoal(g.id, 1)"
-                    >
-                      Descer
-                    </button>
-                    <button type="submit" class="btn-primary h-9">Salvar</button>
+                    <div class="flex w-full items-center gap-3">
+                      <button type="button" class="btn-text h-9" @click="removeEditing(g.id)">
+                        Excluir
+                      </button>
+                      <span class="flex-1" />
+                      <button
+                        type="button"
+                        class="btn-text h-9"
+                        :disabled="i === 0"
+                        @click="store.moveGoal(g.id, -1)"
+                      >
+                        Subir
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-text h-9"
+                        :disabled="i === active.length - 1"
+                        @click="store.moveGoal(g.id, 1)"
+                      >
+                        Descer
+                      </button>
+                      <button type="submit" class="btn-primary h-9">Salvar</button>
+                    </div>
                   </form>
                 </td>
               </tr>
@@ -200,7 +211,10 @@ function saveEdit(): void {
           class="flex items-center justify-between border-b border-line px-2 py-2.5 text-ink-2"
         >
           {{ g.title }}
-          <button class="btn-text" @click="store.setGoalArchived(g.id, false)">Reativar</button>
+          <span class="flex gap-2">
+            <button class="btn-text" @click="store.removeGoal(g.id)">Excluir</button>
+            <button class="btn-text" @click="store.setGoalArchived(g.id, false)">Reativar</button>
+          </span>
         </li>
       </ul>
     </section>

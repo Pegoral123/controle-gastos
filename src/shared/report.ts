@@ -56,7 +56,7 @@ export function monthReportText(db: Db, key: string): string {
     lines.push('', 'Metas')
     for (const { c, g } of goals) {
       lines.push(
-        `- ${g!.title}: ${STATUS_TEXT[c.status]}${c.note.trim() ? ` (${c.note.trim()})` : ''}`
+        `- ${g!.title}${g!.archived ? ' (arquivada)' : ''}: ${STATUS_TEXT[c.status]}${c.note.trim() ? ` (${c.note.trim()})` : ''}`
       )
     }
   }

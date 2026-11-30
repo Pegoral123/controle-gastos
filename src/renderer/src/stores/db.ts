@@ -28,12 +28,47 @@ import {
   todayIso
 } from '@shared/dates'
 import { newId } from '@shared/ids'
+import {
+  cleanupArchivedGoals,
+  deleteGoal,
+  removeGoalFromOpenMonths,
+  restoreChecks,
+  restoreGoal
+} from '@shared/goals'
 import { CURRENCIES, type Currency } from '@shared/money'
 import { currencyFor, removeCurrencyChange, setCurrencyFrom } from '@shared/currency'
 import { api } from '@/api'
 import { useUi } from './ui'
 
 type LoadFailure = Extract<LoadResult, { ok: false }>
+
+function monthWord(key: string): string {
+  const { year, month } = splitKey(key)
+  const name = MONTH_NAMES[month - 1]!.toLowerCase()
+  return year === splitKey(currentMonthKey()).year ? name : `${name} de ${year}`
+}
+
+function joinMonths(keys: string[]): string {
+  const w = keys.map(monthWord)
+  return w.length > 1 ? `${w.slice(0, -1).join(', ')} e ${w[w.length - 1]}` : (w[0] ?? '')
+}
+
+/** Aviso de "Meta arquivada" dizendo de onde a meta saiu e onde ficou. */
+function archivedMessage(removed: string[], kept: string[]): string {
+  const parts: string[] = []
+  if (removed.length) {
+    // "em diante" só se nenhum mês com andamento vier depois do primeiro que saiu
+    const first = removed[0]!
+    const fromOn = !kept.some((k) => k > first)
+    parts.push(fromOn ? `saiu de ${monthWord(first)} em diante` : `saiu de ${joinMonths(removed)}`)
+  }
+  if (kept.length) {
+    parts.push(`continua em ${joinMonths(kept)} porque já tem andamento marcado`)
+  }
+  if (!parts.length) return 'Meta arquivada. O histórico continua salvo.'
+  const text = parts.join(' e ')
+  return `Meta arquivada. ${text[0]!.toUpperCase()}${text.slice(1)}.`
+}
 
 export const useDb = defineStore('db', () => {
   const ui = useUi()
@@ -55,8 +90,15 @@ export const useDb = defineStore('db', () => {
       db.value = r.db
       loadError.value = null
       status.value = 'ready'
+      // metas arquivadas antes da regra atual: tira dos meses abertos (idempotente)
+      const cleaned = cleanupArchivedGoals(db.value, currentMonthKey()) > 0
       void nextTick(() => {
         suppress = false
+        if (cleaned) {
+          dirty = true
+          saveState.value = 'pending'
+          timer = setTimeout(() => void flush(), 400)
+        }
       })
     } else {
       db.value = null
@@ -414,20 +456,50 @@ export const useDb = defineStore('db', () => {
   function setGoalArchived(id: string, archived: boolean): void {
     const g = db.value?.goals.find((x) => x.id === id)
     if (!g || !db.value) return
-    g.archived = archived
     if (!archived) {
+      g.archived = false
       g.order =
         Math.max(
           0,
           ...db.value.goals.filter((x) => !x.archived && x.id !== id).map((x) => x.order)
         ) + 1
       addGoalToOpenMonths(db.value, id, currentMonthKey())
-    } else {
-      ui.toast({
-        message: 'Meta arquivada. O histórico continua salvo.',
-        action: { label: 'Desfazer', run: () => setGoalArchived(id, false) }
-      })
+      return
     }
+    g.archived = true
+    const res = removeGoalFromOpenMonths(db.value, id, currentMonthKey())
+    ui.toast({
+      message: archivedMessage(
+        res.removed.map((r) => r.key),
+        res.kept
+      ),
+      action: {
+        label: 'Desfazer',
+        run: () => {
+          const d = db.value
+          const goal = d?.goals.find((x) => x.id === id)
+          if (!d || !goal) return
+          goal.archived = false // a ordem não muda ao arquivar
+          restoreChecks(d, res.removed)
+          addGoalToOpenMonths(d, id, currentMonthKey()) // meses abertos depois de arquivar
+        }
+      }
+    })
+  }
+
+  function removeGoal(id: string): void {
+    if (!db.value) return
+    const snap = deleteGoal(db.value, id)
+    if (!snap) return
+    ui.toast({
+      message: 'Meta excluída de todos os meses.',
+      action: {
+        label: 'Desfazer',
+        run: () => {
+          if (db.value) restoreGoal(db.value, snap)
+        }
+      }
+    })
   }
 
   // ---------- restauração ----------
@@ -479,6 +551,7 @@ export const useDb = defineStore('db', () => {
     addGoal,
     moveGoal,
     setGoalArchived,
+    removeGoal,
     replaceWith,
     monthKeysSorted
   }

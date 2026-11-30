@@ -32,6 +32,23 @@ describe('Copiar texto do relatório', () => {
     expect(txt).not.toContain('Problemas para mitigar')
   })
 
+  it('meta arquivada que ficou no mês como histórico aparece marcada', () => {
+    const db = makeDb()
+    const m = acceptanceMonth(db)
+    db.goals.push({
+      id: 'g',
+      title: 'Meta fictícia',
+      order: 1,
+      archived: true,
+      createdAt: '2026-01-01'
+    })
+    m.goalChecks.push({ goalId: 'g', status: 'pausada', note: 'Nota fictícia' })
+    db.months['2026-01'] = m
+    expect(monthReportText(db, '2026-01')).toContain(
+      '- Meta fictícia (arquivada): parou (Nota fictícia)'
+    )
+  })
+
   it('sobra negativa usa o sinal de menos tipográfico', () => {
     const db = makeDb()
     const m = acceptanceMonth(db)

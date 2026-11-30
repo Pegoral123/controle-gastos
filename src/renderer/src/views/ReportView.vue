@@ -235,7 +235,9 @@ async function copyText(): Promise<void> {
         <h2 class="section-title border-b border-line-strong px-2 pb-2.5">Metas</h2>
         <div v-for="{ c, g } in goals" :key="c.goalId" class="border-b border-line px-2 py-4">
           <div class="flex flex-wrap items-center gap-3">
-            <span class="flex-1">{{ g!.title }}</span>
+            <span class="flex-1"
+              >{{ g!.title }}<span v-if="g!.archived" class="caption ml-2">arquivada</span></span
+            >
             <span v-if="readonly" class="text-ink-2">{{ goalStatusText(c.status) }}</span>
             <Seg
               v-else

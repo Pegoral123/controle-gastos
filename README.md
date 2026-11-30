@@ -64,6 +64,10 @@ Outros comandos:
    entrada corrige.
 5. **Relatório**: menu "Relatório" → marcar metas (Avançou / Parou / Concluí), escrever em "Como foi o mês",
    "+ Nova seção", "Copiar texto" e colar num bloco de notas. Fechar e reabrir o app: nada pode sumir.
+   **Metas**: "Arquivar" uma meta sem andamento → some do Mês e do Relatório deste mês em diante. Arquivar
+   uma com andamento ou nota → fica neste mês com "arquivada" ao lado e some dos próximos. "Desfazer" no
+   aviso volta tudo como estava. Em "Arquivadas": "Reativar" ou "Excluir"; o lápis também tem "Excluir",
+   que apaga a meta de todos os meses (com "Desfazer").
 6. **Fechar o mês**: no Relatório, "Fechar mês" deixa tudo só leitura; "Desfazer" no aviso ou "Reabrir mês" volta.
 7. **Bandeja e atalho**: fechar a janela no X → o app fica na bandeja → `Ctrl+Alt+G` abre a janela pequena
    → lançar → conferir no mês.

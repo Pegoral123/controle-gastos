@@ -584,7 +584,10 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
                 class="flex items-center gap-3 border-b border-line px-2 py-3"
               >
                 <div class="min-w-0 flex-1">
-                  <div class="truncate">{{ g.goal!.title }}</div>
+                  <div class="truncate">
+                    {{ g.goal!.title
+                    }}<span v-if="g.goal!.archived" class="caption ml-2">arquivada</span>
+                  </div>
                   <div class="caption">
                     {{
                       g.goal!.deadline
