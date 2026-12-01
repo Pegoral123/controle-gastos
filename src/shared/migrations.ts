@@ -33,6 +33,20 @@ const MIGRATIONS: Record<number, Migration> = {
     const settings = (data.settings ?? {}) as Record<string, unknown>
     if (!Array.isArray(settings.currencyChanges)) settings.currencyChanges = []
     return { ...data, settings }
+  },
+  // v3 → v4: entrada ganha data de recebimento (receivedAt). Para as já recebidas, a melhor
+  // aproximação é a própria data da entrada.
+  3: (data) => {
+    const months = (data.months ?? {}) as Record<
+      string,
+      { incomes?: Array<Record<string, unknown>> }
+    >
+    for (const m of Object.values(months)) {
+      for (const i of m.incomes ?? []) {
+        if (i.received === true && !i.receivedAt) i.receivedAt = i.date
+      }
+    }
+    return data
   }
 }
 

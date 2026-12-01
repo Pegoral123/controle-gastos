@@ -162,6 +162,42 @@ describe('sugestões do formulário', () => {
   })
 })
 
+describe('data de recebimento das entradas', () => {
+  const now = new Date(2026, 10, 15) // 15/11/2026
+  const entrada = {
+    kind: 'entrada' as const,
+    monthKey: '2026-11',
+    description: 'Freela',
+    amountCents: 100,
+    date: '2026-11-05'
+  }
+
+  it('lançada como recebida grava receivedAt (nunca no futuro)', () => {
+    const db = makeDb()
+    applyEntry(db, { ...entrada, received: true }, now)
+    applyEntry(db, { ...entrada, date: '2026-11-28', received: true }, now)
+    applyEntry(db, { ...entrada, received: false }, now)
+    const [a, b, c] = db.months['2026-11']!.incomes
+    expect(a?.receivedAt).toBe('2026-11-05')
+    expect(b?.receivedAt).toBe('2026-11-15')
+    expect(c?.receivedAt).toBeUndefined()
+  })
+
+  it('edição mantém o dia do recebimento e desmarcar apaga', () => {
+    const db = makeDb()
+    applyEntry(db, { ...entrada, received: true }, now)
+    const inc = db.months['2026-11']!.incomes[0]!
+    inc.receivedAt = '2026-11-07'
+    const ref = { monthKey: '2026-11', kind: 'entrada' as const, id: inc.id }
+    updateEntry(db, ref, { ...entrada, amountCents: 200, received: true }, now)
+    expect(inc.receivedAt).toBe('2026-11-07')
+    updateEntry(db, ref, { ...entrada, received: false }, now)
+    expect(inc.receivedAt).toBeUndefined()
+    updateEntry(db, ref, { ...entrada, received: true }, now)
+    expect(inc.receivedAt).toBe('2026-11-05')
+  })
+})
+
 describe('bug 4: geração do mês a partir das contas fixas', () => {
   it('vencimento cai no mês certo (dia/mês não trocados)', () => {
     const db = makeDb()

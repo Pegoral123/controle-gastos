@@ -62,6 +62,8 @@ export const IncomeSchema = z.object({
   amountCents: Cents,
   date: IsoDate,
   received: z.boolean(),
+  /** Dia em que foi recebido (preenchido ao marcar como recebido). */
+  receivedAt: IsoDate.optional(),
   recurringId: Id.optional(),
   note: Text.optional()
 })
@@ -142,7 +144,7 @@ export const SettingsSchema = z.object({
 })
 
 export const DbSchema = z.object({
-  schemaVersion: z.literal(3),
+  schemaVersion: z.literal(4),
   settings: SettingsSchema,
   categories: z.array(CategorySchema),
   recurring: z.array(RecurringSchema),

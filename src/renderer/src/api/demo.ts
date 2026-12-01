@@ -97,7 +97,10 @@ export function createDemoDb(now: Date = new Date()): Db {
         e.note = 'Ajuda neste mês'
       }
     }
-    for (const inc of m.incomes) inc.received = !isCurrent || inc.date <= today
+    for (const inc of m.incomes) {
+      inc.received = !isCurrent || inc.date <= today
+      if (inc.received) inc.receivedAt = inc.date
+    }
     if (isCurrent) {
       // mostra na demonstração uma conta atrasada e uma entrada ainda não recebida
       const internet = m.expenses.find((e) => e.categoryId === cat('Internet'))
@@ -106,7 +109,10 @@ export function createDemoDb(now: Date = new Date()): Db {
         delete internet.paidAt
       }
       const aluguel = m.incomes.find((x) => x.description.startsWith('Aluguel'))
-      if (aluguel) aluguel.received = false
+      if (aluguel) {
+        aluguel.received = false
+        delete aluguel.receivedAt
+      }
     }
 
     const add = (categoryId: string, description: string, cents: number, d: number) => {

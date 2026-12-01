@@ -1,7 +1,7 @@
 import type { Category, Db, Section } from './schema'
 import { newId } from './ids'
 
-export const CURRENT_SCHEMA_VERSION = 3 as const
+export const CURRENT_SCHEMA_VERSION = 4 as const
 
 const DEFAULT_CATEGORIES: Array<Pick<Category, 'name' | 'icon' | 'kind'>> = [
   { name: 'Cartão', icon: '', kind: 'variavel' },

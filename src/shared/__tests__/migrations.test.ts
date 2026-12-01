@@ -46,13 +46,37 @@ describe('migrate e validação', () => {
     const r = migrate(v1)
     expect(r).toMatchObject({ ok: true, migratedFrom: 1 })
     if (!r.ok) return
-    expect(r.db.schemaVersion).toBe(3)
+    expect(r.db.schemaVersion).toBe(4)
     expect(r.db.settings.currencyChanges).toEqual([])
     const [luz, mercado] = r.db.months['2026-03']!.expenses
     expect(luz).toMatchObject({ dueDate: '2026-03-10' })
     expect(luz?.paidAt).toBeUndefined()
     expect(mercado).toMatchObject({ paidAt: '2026-03-03' })
     expect(mercado?.dueDate).toBeUndefined()
+  })
+
+  it('migra a v3: entrada recebida ganha a data de recebimento', () => {
+    const v3 = JSON.parse(JSON.stringify(makeDb()))
+    v3.schemaVersion = 3
+    v3.months['2026-04'] = {
+      expenses: [],
+      savings: [],
+      goalChecks: [],
+      journal: { sections: [] },
+      closed: false,
+      createdAt: '2026-04-01T10:00',
+      incomes: [
+        { id: 'a', description: 'Salário', amountCents: 100, date: '2026-04-05', received: true },
+        { id: 'b', description: 'Freela', amountCents: 50, date: '2026-04-20', received: false }
+      ]
+    }
+    const r = migrate(v3)
+    expect(r).toMatchObject({ ok: true, migratedFrom: 3 })
+    if (!r.ok) return
+    expect(r.db.schemaVersion).toBe(4)
+    const [salario, freela] = r.db.months['2026-04']!.incomes
+    expect(salario?.receivedAt).toBe('2026-04-05')
+    expect(freela?.receivedAt).toBeUndefined()
   })
 
   it('recusa versão futura com mensagem clara', () => {
