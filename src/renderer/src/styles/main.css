@@ -1,8 +1,9 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
 
-/* Direção B — Painel. Hierarquia por tipografia e espaço; uma cor de destaque só para
-   botão primário, foco, toggle ligado, valor da sobra, fatia "livre" e item ativo da navegação. */
+/* Painel: hierarquia por tipografia e espaço, quadros de resumo no topo do Mês e ícones na
+   navegação. Destaque (--accent) em botão primário, foco, toggle, check marcado, valor da sobra,
+   fatia "livre" e item ativo do menu; verde de "feito" (--ok-*) no selo de pago e no salvo. */
 
 :root,
 :root.dark {
@@ -21,6 +22,9 @@
   --bar-out: #5e5e5e;
   --bar-save: #9a9a9a;
   --overlay: rgb(0 0 0 / 0.6);
+  /* verde de "feito": selo de pago/recebido e indicador de salvo */
+  --ok-bg: rgb(52 195 160 / 0.16);
+  --ok-text: #4fd4b2;
 }
 :root.light {
   color-scheme: light;
@@ -38,6 +42,8 @@
   --bar-out: #8a8a8a;
   --bar-save: #c4c4c4;
   --overlay: rgb(0 0 0 / 0.35);
+  --ok-bg: #dcf1ea;
+  --ok-text: #06604d;
 }
 :root {
   --font: 'Inter Variable', 'Inter', system-ui, sans-serif;

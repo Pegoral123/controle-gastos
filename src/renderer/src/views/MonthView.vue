@@ -1,10 +1,18 @@
 <script setup lang="ts">
-// Mês — Direção B (Painel): uma frase com a resposta, depois o que precisa de ação,
-// depois o contexto (metas e para onde foi). Hierarquia por tipografia e espaço.
-import { computed, ref } from 'vue'
+// Mês: uma frase com a resposta, os quadros de resumo, depois as listas com check de 1 clique
+// (saídas e entradas) e o contexto (metas e para onde foi).
+import { computed, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PencilLine, Trash2 } from 'lucide-vue-next'
-import { monthHasData, monthTotals, totalsByCategory } from '@shared/calc'
+import {
+  ArrowDown,
+  ArrowUp,
+  Landmark,
+  PencilLine,
+  Trash2,
+  TrendingDown,
+  TrendingUp
+} from 'lucide-vue-next'
+import { monthHasData, monthTotals, savedAccumulated, totalsByCategory } from '@shared/calc'
 import {
   currentMonthKey,
   dayMonthLabel,
@@ -25,6 +33,10 @@ import { GOAL_STATUS } from '@/composables/goalStatus'
 import { headline, money, pct, plural, pluralWord } from '@/format'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
 import Section from '@/components/Section.vue'
+import CheckButton from '@/components/CheckButton.vue'
+import DateBadge from '@/components/DateBadge.vue'
+import Seg from '@/components/Seg.vue'
+import StatCard from '@/components/StatCard.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,16 +76,11 @@ const byDue = (a: Expense, b: Expense): number => {
 const byDate = <T extends { date: string }>(a: T, b: T): number =>
   a.date < b.date ? -1 : a.date > b.date ? 1 : 0
 
-const aPagar = computed(() =>
-  (month.value?.expenses ?? [])
-    .filter((e) => e.paidBy === 'eu' && e.status === 'pendente')
-    .sort(byDue)
+/** Minhas saídas, a pagar e pagas juntas, por vencimento: marcar não tira a linha do lugar. */
+const saidas = computed(() =>
+  (month.value?.expenses ?? []).filter((e) => e.paidBy === 'eu').sort(byDue)
 )
-const pagos = computed(() =>
-  (month.value?.expenses ?? [])
-    .filter((e) => e.paidBy === 'eu' && e.status === 'pago')
-    .sort((a, b) => ((a.paidAt ?? a.date) < (b.paidAt ?? b.date) ? -1 : 1))
-)
+const aPagar = computed(() => saidas.value.filter((e) => e.status === 'pendente'))
 const porOutros = computed(() =>
   (month.value?.expenses ?? []).filter((e) => e.paidBy === 'outro').sort(byDue)
 )
@@ -81,10 +88,6 @@ const entradas = computed(() => [...(month.value?.incomes ?? [])].sort(byDate))
 const reserva = computed(() => [...(month.value?.savings ?? [])].sort(byDate))
 
 const LIMIT = 5
-const showAllAPagar = ref(false)
-const aPagarVisible = computed(() =>
-  showAllAPagar.value ? aPagar.value : aPagar.value.slice(0, LIMIT)
-)
 
 const sum = (xs: Array<{ amountCents: number }>): number =>
   xs.reduce((a, x) => a + x.amountCents, 0)
@@ -95,6 +98,54 @@ const hl = computed(() =>
 const headlineTail = computed(() =>
   tempo.value === 'atual' ? 'este mês' : `em ${monthName.value.toLowerCase()}`
 )
+
+// quadros: o valor é o que já aconteceu; a legenda diz o que falta
+const cards = computed(() => {
+  const t = totals.value
+  const m = month.value
+  if (!t || !m || !store.db) return []
+  const c = { currency: currency.value }
+  const faltaReceber = t.entradasPrevistas - t.entradasRecebidas
+  const negativa = t.sobraRealizada < 0
+  return [
+    {
+      label: 'Entradas',
+      icon: ArrowDown,
+      value: money(t.entradasRecebidas, c),
+      sub: !m.incomes.length
+        ? 'Nenhuma entrada'
+        : faltaReceber > 0
+          ? `Falta receber ${money(faltaReceber, c)}`
+          : 'Tudo recebido'
+    },
+    {
+      label: 'Saídas',
+      icon: ArrowUp,
+      value: money(t.saidasPagas, c),
+      sub: !saidas.value.length
+        ? 'Nenhuma saída'
+        : t.pendente > 0
+          ? `Falta pagar ${money(t.pendente, c)}`
+          : 'Tudo pago'
+    },
+    {
+      label: 'Guardado',
+      icon: Landmark,
+      value: money(t.guardado, c),
+      sub: `Total na reserva: ${money(savedAccumulated(store.db, key.value), c)}`
+    },
+    {
+      label: 'Sobra',
+      icon: negativa ? TrendingDown : TrendingUp,
+      value: money(t.sobraRealizada, c),
+      sub:
+        (negativa ? 'Negativa · ' : '') +
+        (t.sobraPrevista === t.sobraRealizada
+          ? 'Prevista = realizada'
+          : `Prevista: ${money(t.sobraPrevista, c)}`)
+    }
+  ]
+})
 
 // barra de proporção da renda
 const bar = computed(() => {
@@ -140,9 +191,9 @@ const goals = computed(() => {
     .filter((x) => x.goal)
     .sort((a, b) => (a.goal!.order ?? 0) - (b.goal!.order ?? 0))
 })
-function setGoal(goalId: string, status: string): void {
+function setGoal(goalId: string, status: GoalStatus): void {
   const c = month.value?.goalChecks.find((g) => g.goalId === goalId)
-  if (c) c.status = status as GoalStatus
+  if (c) c.status = status
 }
 
 // ---------- linhas ----------
@@ -163,6 +214,19 @@ function dueNote(e: Expense): string {
 }
 function edit(kind: 'gasto' | 'entrada' | 'guardei', id: string): void {
   ui.editEntry({ monthKey: key.value, kind, id })
+}
+// check de 1 clique: grava hoje como dia do pagamento/recebimento (o selo verde mostra e edita)
+const justMarked = reactive(new Set<string>())
+function togglePaid(e: Expense): void {
+  const paid = e.status !== 'pago'
+  store.markPaid(key.value, e.id, paid)
+  if (paid) justMarked.add(e.id)
+  else justMarked.delete(e.id)
+}
+function toggleReceived(i: Income): void {
+  store.markReceived(key.value, i.id, !i.received)
+  if (i.received) justMarked.add(i.id)
+  else justMarked.delete(i.id)
 }
 const removeExpense = (e: Expense): void => store.removeExpense(key.value, e.id)
 const removeIncome = (i: Income): void => store.removeIncome(key.value, i.id)
@@ -199,8 +263,13 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
         <button v-if="readonly" class="btn-secondary" @click="store.setClosed(key, false)">
           Reabrir mês
         </button>
-        <button v-else class="btn-primary" title="Lançar gasto (N)" @click="lancar()">
-          Lançar gasto <kbd class="ml-1 text-[11px] font-normal opacity-70">N</kbd>
+        <button
+          v-else
+          class="btn-primary"
+          title="Lançar gasto, entrada ou reserva (N)"
+          @click="lancar()"
+        >
+          Lançar <kbd class="ml-1 text-[11px] font-normal opacity-70">N</kbd>
         </button>
       </div>
     </header>
@@ -277,19 +346,15 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
       </h1>
       <p class="headline-detail">{{ hl.detalhe }}</p>
 
-      <dl v-if="!narrow" class="mt-6 flex gap-12">
-        <div>
-          <dt class="caption">Entrou</dt>
-          <dd class="tnum text-[17px] font-medium">{{ money(totals.entradasPrevistas) }}</dd>
-        </div>
-        <div>
-          <dt class="caption">Saiu</dt>
-          <dd class="tnum text-[17px] font-medium">{{ money(totals.saidasPrevistas) }}</dd>
-        </div>
-        <div>
-          <dt class="caption">Guardou</dt>
-          <dd class="tnum text-[17px] font-medium">{{ money(totals.guardado) }}</dd>
-        </div>
+      <dl class="stat-grid" aria-label="Resumo do mês">
+        <StatCard
+          v-for="c in cards"
+          :key="c.label"
+          :icon="c.icon"
+          :label="c.label"
+          :value="c.value"
+          :sub="c.sub"
+        />
       </dl>
       <p v-if="budget" class="caption mt-2">
         Orçamento: usado {{ money(totals.saidasPrevistas, { currency }) }} de
@@ -325,31 +390,67 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
             <span>Reserva {{ bar.savePct }} · Livre {{ bar.freePct }}</span>
           </template>
         </div>
-        <p v-if="narrow" class="caption mt-1">
-          Entrou {{ money(totals.entradasPrevistas) }} · saiu {{ money(totals.saidasPrevistas) }} ·
-          guardou {{ money(totals.guardado) }}
-        </p>
       </div>
 
       <div class="columns">
-        <!-- esquerda: o que precisa de ação -->
+        <!-- esquerda: saídas e entradas, com check de 1 clique -->
         <div class="flex min-w-0 flex-col gap-8">
-          <Section title="A pagar" :count="aPagar.length" :total="money(totals.pendente)">
-            <p v-if="!aPagar.length" class="caption px-2 py-3">Nada a pagar.</p>
+          <Section title="Saídas" :count="saidas.length" :total="money(totals.saidasPrevistas)">
+            <p v-if="!saidas.length" class="caption px-2 py-3">
+              Nenhuma saída.
+              <button v-if="!readonly" class="underline underline-offset-2" @click="lancar()">
+                Lançar gasto
+              </button>
+            </p>
             <ul v-else>
-              <li v-for="e in aPagarVisible" :key="e.id" class="list-row">
-                <span class="row-date">{{ e.dueDate ? dayMonthLabel(e.dueDate) : '—' }}</span>
-                <span class="truncate">
-                  {{ label(e).main
-                  }}<span v-if="label(e).extra" class="text-ink-2"> · {{ label(e).extra }}</span>
-                  <span v-if="dueNote(e)" class="font-semibold text-ink-2">
+              <li
+                v-for="e in saidas"
+                :key="e.id"
+                class="list-row check-row"
+                :class="e.status === 'pago' && 'is-done'"
+              >
+                <CheckButton
+                  :checked="e.status === 'pago'"
+                  :disabled="readonly"
+                  :label="
+                    e.status === 'pago'
+                      ? `Desmarcar ${labelText(e)} como pago`
+                      : `Marcar ${labelText(e)} como pago`
+                  "
+                  @toggle="togglePaid(e)"
+                />
+                <span class="row-date" :title="e.dueDate ? 'Vencimento' : 'Lançado em'">{{
+                  dayMonthLabel(e.dueDate ?? e.date)
+                }}</span>
+                <component
+                  :is="readonly ? 'span' : 'button'"
+                  :type="readonly ? undefined : 'button'"
+                  class="row-main"
+                  :title="readonly ? undefined : 'Editar'"
+                  @click="readonly || edit('gasto', e.id)"
+                >
+                  <span class="truncate"
+                    >{{ label(e).main
+                    }}<span v-if="label(e).extra" class="text-ink-2">
+                      · {{ label(e).extra }}</span
+                    ></span
+                  >
+                  <span v-if="e.status === 'pendente' && dueNote(e)" class="due-note">
                     · {{ dueNote(e) }}</span
                   >
+                </component>
+                <span>
+                  <DateBadge
+                    v-if="e.status === 'pago'"
+                    :date="e.paidAt"
+                    word="pago"
+                    :subject="labelText(e)"
+                    :editable="!readonly"
+                    :pop="justMarked.has(e.id)"
+                    @update="(d) => store.setPaidAt(key, e.id, d)"
+                  />
                 </span>
                 <span v-if="!readonly" class="row-actions">
-                  <button class="btn-secondary h-7 px-2" @click="store.markPaid(key, e.id)">
-                    Marcar pago
-                  </button>
                   <button
                     class="icon-btn"
                     :aria-label="`Editar ${labelText(e)}`"
@@ -369,13 +470,6 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
                 <span class="num">{{ money(e.amountCents) }}</span>
               </li>
             </ul>
-            <button
-              v-if="aPagar.length > LIMIT"
-              class="btn-text mt-1"
-              @click="showAllAPagar = !showAllAPagar"
-            >
-              {{ showAllAPagar ? 'Mostrar só as 5 próximas' : `Ver todas as ${aPagar.length} →` }}
-            </button>
           </Section>
 
           <Section
@@ -396,19 +490,44 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
               </button>
             </p>
             <ul v-else>
-              <li v-for="i in entradas" :key="i.id" class="list-row">
+              <li
+                v-for="i in entradas"
+                :key="i.id"
+                class="list-row check-row"
+                :class="i.received && 'is-done'"
+              >
+                <CheckButton
+                  :checked="i.received"
+                  :disabled="readonly"
+                  :label="
+                    i.received
+                      ? `Desmarcar ${i.description} como recebido`
+                      : `Marcar ${i.description} como recebido`
+                  "
+                  @toggle="toggleReceived(i)"
+                />
                 <span class="row-date">{{ dayMonthLabel(i.date) }}</span>
-                <span class="truncate">
-                  {{ i.description }}<span v-if="!i.received" class="text-ink-3"> · a receber</span>
+                <component
+                  :is="readonly ? 'span' : 'button'"
+                  :type="readonly ? undefined : 'button'"
+                  class="row-main"
+                  :title="readonly ? undefined : 'Editar'"
+                  @click="readonly || edit('entrada', i.id)"
+                >
+                  <span class="truncate">{{ i.description }}</span>
+                </component>
+                <span>
+                  <DateBadge
+                    v-if="i.received"
+                    :date="i.receivedAt"
+                    word="recebido"
+                    :subject="i.description"
+                    :editable="!readonly"
+                    :pop="justMarked.has(i.id)"
+                    @update="(d) => store.setReceivedAt(key, i.id, d)"
+                  />
                 </span>
                 <span v-if="!readonly" class="row-actions">
-                  <button
-                    v-if="!i.received"
-                    class="btn-secondary h-7 px-2"
-                    @click="store.markReceived(key, i.id)"
-                  >
-                    Marcar recebido
-                  </button>
                   <button
                     class="icon-btn"
                     :aria-label="`Editar ${i.description}`"
@@ -446,14 +565,24 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
             :open="!narrow"
           >
             <ul>
-              <li v-for="s in reserva" :key="s.id" class="list-row">
+              <li v-for="s in reserva" :key="s.id" class="list-row check-row">
+                <span aria-hidden="true" />
                 <span class="row-date">{{ dayMonthLabel(s.date) }}</span>
-                <span class="truncate">
-                  {{ s.description
-                  }}<span class="text-ink-3">
-                    · {{ s.type === 'deposito' ? 'guardei' : 'retirei' }}</span
+                <component
+                  :is="readonly ? 'span' : 'button'"
+                  :type="readonly ? undefined : 'button'"
+                  class="row-main"
+                  :title="readonly ? undefined : 'Editar'"
+                  @click="readonly || edit('guardei', s.id)"
+                >
+                  <span class="truncate"
+                    >{{ s.description
+                    }}<span class="text-ink-3">
+                      · {{ s.type === 'deposito' ? 'guardei' : 'retirei' }}</span
+                    ></span
                   >
-                </span>
+                </component>
+                <span />
                 <span v-if="!readonly" class="row-actions">
                   <button
                     class="icon-btn"
@@ -476,6 +605,9 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
                 }}</span>
               </li>
             </ul>
+            <button v-if="!readonly" class="btn-text mt-1" @click="lancar('guardei')">
+              + Reserva
+            </button>
           </Section>
           <p v-else-if="!readonly" class="caption -mt-4 px-2">
             Nada guardado.
@@ -483,47 +615,6 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
               Lançar na reserva
             </button>
           </p>
-
-          <p v-if="!pagos.length" class="caption -mt-4 px-2">Pagos: nenhum ainda.</p>
-          <Section
-            v-else
-            title="Pagos"
-            :count="pagos.length"
-            :total="money(sum(pagos))"
-            collapsible
-            :open="false"
-          >
-            <ul>
-              <li v-for="e in pagos" :key="e.id" class="list-row">
-                <span class="row-date">{{ dayMonthLabel(e.paidAt ?? e.date) }}</span>
-                <span class="truncate">
-                  {{ label(e).main
-                  }}<span v-if="label(e).extra" class="text-ink-2"> · {{ label(e).extra }}</span>
-                </span>
-                <span v-if="!readonly" class="row-actions">
-                  <button class="btn-secondary h-7 px-2" @click="store.markPaid(key, e.id, false)">
-                    Desmarcar
-                  </button>
-                  <button
-                    class="icon-btn"
-                    :aria-label="`Editar ${labelText(e)}`"
-                    @click="edit('gasto', e.id)"
-                  >
-                    <PencilLine :size="16" :stroke-width="1.5" />
-                  </button>
-                  <button
-                    class="icon-btn"
-                    :aria-label="`Excluir ${labelText(e)}`"
-                    @click="removeExpense(e)"
-                  >
-                    <Trash2 :size="16" :stroke-width="1.5" />
-                  </button>
-                </span>
-                <span v-else />
-                <span class="num">{{ money(e.amountCents) }}</span>
-              </li>
-            </ul>
-          </Section>
 
           <Section
             v-if="porOutros.length"
@@ -535,13 +626,26 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
           >
             <p class="caption px-2 py-2">Aparece aqui, mas não entra nas suas saídas.</p>
             <ul>
-              <li v-for="e in porOutros" :key="e.id" class="list-row">
+              <li v-for="e in porOutros" :key="e.id" class="list-row check-row">
+                <span aria-hidden="true" />
                 <span class="row-date">{{ e.dueDate ? dayMonthLabel(e.dueDate) : '—' }}</span>
-                <span class="truncate">
-                  {{ label(e).main
-                  }}<span v-if="label(e).extra" class="text-ink-2"> · {{ label(e).extra }}</span
-                  ><span class="text-ink-3"> · pago por {{ e.paidByName || 'outra pessoa' }}</span>
-                </span>
+                <component
+                  :is="readonly ? 'span' : 'button'"
+                  :type="readonly ? undefined : 'button'"
+                  class="row-main"
+                  :title="readonly ? undefined : 'Editar'"
+                  @click="readonly || edit('gasto', e.id)"
+                >
+                  <span class="truncate"
+                    >{{ label(e).main
+                    }}<span v-if="label(e).extra" class="text-ink-2">
+                      · {{ label(e).extra }}</span
+                    ><span class="text-ink-3">
+                      · pago por {{ e.paidByName || 'outra pessoa' }}</span
+                    ></span
+                  >
+                </component>
+                <span />
                 <span v-if="!readonly" class="row-actions">
                   <button
                     class="icon-btn"
@@ -581,10 +685,10 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
               <li
                 v-for="g in goals"
                 :key="g.check.goalId"
-                class="flex items-center gap-3 border-b border-line px-2 py-3"
+                class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-2 py-3"
               >
-                <div class="min-w-0 flex-1">
-                  <div class="truncate">
+                <div class="min-w-40 flex-1">
+                  <div class="break-words">
                     {{ g.goal!.title
                     }}<span v-if="g.goal!.archived" class="caption ml-2">arquivada</span>
                   </div>
@@ -596,21 +700,15 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
                     }}
                   </div>
                 </div>
-                <label class="sr-only" :for="`goal-${g.check.goalId}`"
-                  >Andamento de {{ g.goal!.title }}</label
-                >
-                <select
-                  :id="`goal-${g.check.goalId}`"
-                  class="field h-8 w-32"
-                  :value="g.check.status"
+                <Seg
+                  :model-value="g.check.status"
+                  :options="GOAL_STATUS"
+                  :label="`Andamento de ${g.goal!.title}`"
                   :disabled="readonly"
-                  @change="(e) => setGoal(g.check.goalId, (e.target as HTMLSelectElement).value)"
-                >
-                  <option value="sem_avanco">—</option>
-                  <option v-for="s in GOAL_STATUS" :key="s.value" :value="s.value">
-                    {{ s.label }}
-                  </option>
-                </select>
+                  allow-empty
+                  empty-value="sem_avanco"
+                  @update:model-value="(v) => setGoal(g.check.goalId, v)"
+                />
               </li>
             </ul>
           </Section>
@@ -735,6 +833,54 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
   color: var(--text-3);
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0 0;
+}
+@media (max-width: 1023px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+/* linha com check: [check] [data] [descrição] [selo] [ações] [valor] */
+.check-row {
+  grid-template-columns: 24px 44px minmax(0, 1fr) auto auto auto;
+  gap: 10px;
+  min-height: 44px;
+}
+@media (max-width: 759px) {
+  .check-row {
+    grid-template-columns: 24px 38px minmax(0, 1fr) auto auto auto;
+    gap: 8px;
+  }
+}
+.row-main {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+button.row-main:hover > .truncate {
+  text-decoration: underline;
+  text-decoration-color: var(--text-3);
+  text-underline-offset: 3px;
+}
+.is-done .row-main {
+  color: var(--text-2);
+}
+.due-note {
+  flex-shrink: 0;
+  white-space: pre;
+  font-weight: 600;
+  color: var(--text-2);
 }
 .step {
   display: flex;
