@@ -34,8 +34,9 @@ export const router = createRouter({
       meta: { title: 'Gráficos' }
     },
     { path: '/graficos', redirect: () => `/graficos/${currentMonthKey()}` },
-    { path: '/ajustes', component: SettingsView, meta: { title: 'Ajustes' } },
-    { path: '/config', redirect: '/ajustes' },
+    { path: '/configuracoes', component: SettingsView, meta: { title: 'Configurações' } },
+    { path: '/ajustes', redirect: '/configuracoes' },
+    { path: '/config', redirect: '/configuracoes' },
     { path: '/rapido', component: QuickView, meta: { bare: true, title: 'Lançamento rápido' } },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]

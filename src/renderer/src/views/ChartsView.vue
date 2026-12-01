@@ -456,7 +456,7 @@ const enoughForMonthly = computed(() => win.value.length >= 2)
 
       <p class="caption mt-12 px-2">
         Gastos = o que você paga, pago ou a pagar. O que outra pessoa pagou fica de fora. Fixas e
-        variáveis seguem o tipo de cada categoria em Ajustes. Só entram meses com
+        variáveis seguem o tipo de cada categoria em Configurações. Só entram meses com
         lançamentos<template v-if="currencies.length > 1"
           >, e só os meses em {{ CURRENCIES[currency].name.toLowerCase() }}, porque moedas
           diferentes não são somadas</template

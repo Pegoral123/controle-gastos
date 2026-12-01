@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Ajustes: seções sem card; rótulo + descrição à esquerda, controle à direita.
+// Configurações: seções sem card; rótulo + descrição à esquerda, controle à direita.
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { Copy, PencilLine } from 'lucide-vue-next'
 import type { AppInfo, BackupInfo } from '@shared/api'
@@ -213,7 +213,7 @@ function demoReset(): void {
 
 <template>
   <div v-if="store.db" class="page">
-    <h1 class="page-title">Ajustes</h1>
+    <h1 class="page-title">Configurações</h1>
 
     <!-- GERAL -->
     <section class="block">

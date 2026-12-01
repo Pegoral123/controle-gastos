@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import {
+  CalendarDays,
+  ChartColumn,
+  FileText,
+  History,
+  Repeat,
+  Settings,
+  Target
+} from 'lucide-vue-next'
 import { addMonths, currentMonthKey, monthLabel } from '@shared/dates'
 import { api, isWebPreview } from '@/api'
 import { useDb } from '@/stores/db'
@@ -37,13 +46,19 @@ const routeKey = computed(() =>
 const hasMonth = computed(() => route.name === 'mes' || route.name === 'relatorio')
 
 const nav = computed(() => [
-  { to: `/mes/${routeKey.value}`, label: 'Mês', match: '/mes' },
-  { to: `/relatorio/${routeKey.value}`, label: 'Relatório', match: '/relatorio' },
-  { to: '/contas-fixas', label: 'Contas fixas', match: '/contas-fixas' },
-  { to: '/metas', label: 'Metas', match: '/metas' },
-  { to: '/historico', label: 'Histórico', match: '/historico' },
-  { to: `/graficos/${routeKey.value}`, label: 'Gráficos', match: '/graficos' }
+  { to: `/mes/${routeKey.value}`, label: 'Mês', match: '/mes', icon: CalendarDays },
+  { to: `/relatorio/${routeKey.value}`, label: 'Relatório', match: '/relatorio', icon: FileText },
+  { to: '/contas-fixas', label: 'Contas fixas', match: '/contas-fixas', icon: Repeat },
+  { to: '/metas', label: 'Metas', match: '/metas', icon: Target },
+  { to: '/historico', label: 'Histórico', match: '/historico', icon: History },
+  { to: `/graficos/${routeKey.value}`, label: 'Gráficos', match: '/graficos', icon: ChartColumn }
 ])
+const settingsLink = {
+  to: '/configuracoes',
+  label: 'Configurações',
+  match: '/configuracoes',
+  icon: Settings
+}
 const active = (match: string): boolean => route.path.startsWith(match)
 
 function goMonth(k: string): void {
@@ -128,14 +143,16 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
             class="nav-link"
             :aria-current="active(l.match) ? 'page' : undefined"
           >
+            <component :is="l.icon" :size="17" :stroke-width="1.75" aria-hidden="true" />
             {{ l.label }}
           </RouterLink>
           <RouterLink
-            to="/ajustes"
+            :to="settingsLink.to"
             class="nav-link mt-4"
-            :aria-current="active('/ajustes') ? 'page' : undefined"
+            :aria-current="active(settingsLink.match) ? 'page' : undefined"
           >
-            Ajustes
+            <component :is="settingsLink.icon" :size="17" :stroke-width="1.75" aria-hidden="true" />
+            {{ settingsLink.label }}
           </RouterLink>
         </nav>
         <div class="mt-auto flex flex-col gap-2 px-3 pb-5">
@@ -167,13 +184,14 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
           <button class="btn-primary" @click="ui.openEntry('gasto', routeKey)">Lançar</button>
           <div v-if="menuOpen" class="menu" role="menu" @keydown.esc="menuOpen = false">
             <RouterLink
-              v-for="l in [...nav, { to: '/ajustes', label: 'Ajustes', match: '/ajustes' }]"
+              v-for="l in [...nav, settingsLink]"
               :key="l.match"
               :to="l.to"
               role="menuitem"
               class="nav-link"
               :aria-current="active(l.match) ? 'page' : undefined"
             >
+              <component :is="l.icon" :size="17" :stroke-width="1.75" aria-hidden="true" />
               {{ l.label }}
             </RouterLink>
             <div class="px-3 pt-2"><SaveIndicator /></div>
@@ -205,11 +223,21 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
   border-right: 1px solid var(--line);
 }
 .nav-link {
-  display: block;
-  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
   border-radius: var(--radius);
   color: var(--text-2);
   text-decoration: none;
+}
+.nav-link > svg {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+.nav-link:hover > svg,
+.nav-link[aria-current='page'] > svg {
+  color: var(--text);
 }
 .nav-link:hover {
   color: var(--text);
