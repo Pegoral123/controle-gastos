@@ -8,6 +8,7 @@ import RecurringView from './views/RecurringView.vue'
 import GoalsView from './views/GoalsView.vue'
 import SettingsView from './views/SettingsView.vue'
 import QuickView from './views/QuickView.vue'
+import InvoiceView from './views/InvoiceView.vue'
 
 const KEY = ':key(\\d{4}-\\d{2})'
 
@@ -34,6 +35,7 @@ export const router = createRouter({
       meta: { title: 'Gráficos' }
     },
     { path: '/graficos', redirect: () => `/graficos/${currentMonthKey()}` },
+    { path: '/fatura', component: InvoiceView, meta: { title: 'Fatura do cartão' } },
     { path: '/configuracoes', component: SettingsView, meta: { title: 'Configurações' } },
     { path: '/ajustes', redirect: '/configuracoes' },
     { path: '/config', redirect: '/configuracoes' },

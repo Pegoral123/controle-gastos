@@ -638,8 +638,7 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
                 >
                   <span class="truncate"
                     >{{ label(e).main
-                    }}<span v-if="label(e).extra" class="text-ink-2">
-                      · {{ label(e).extra }}</span
+                    }}<span v-if="label(e).extra" class="text-ink-2"> · {{ label(e).extra }}</span
                     ><span class="text-ink-3">
                       · pago por {{ e.paidByName || 'outra pessoa' }}</span
                     ></span

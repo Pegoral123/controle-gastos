@@ -179,3 +179,37 @@ export function createDemoDb(now: Date = new Date()): Db {
   }
   return db
 }
+
+/**
+ * Fatura de DEMONSTRAÇÃO no formato do CSV do Nubank (date,title,amount), com compras do mês
+ * passado e vencimento no dia 8 deste mês. Tudo fictício.
+ */
+export function demoInvoiceCsv(now: Date = new Date()): { name: string; text: string } {
+  const current = currentMonthKey(now)
+  const month = addMonths(current, -1)
+  const due = dateInMonth(current, 8)
+  const d = (day: number): string => dateInMonth(month, day)
+  const rows: Array<[string, string, string]> = [
+    [d(28), 'Padaria Pão Quente', '18,90'],
+    [d(27), 'Mercado Bom Preço', '214,37'],
+    [d(26), 'IOF de "Streaming Global"', '1,93'],
+    [d(26), 'Streaming Global', '55,90'],
+    [d(22), 'Posto Avenida', '150,00'],
+    [d(20), 'Estorno de "Loja Online" (Loja Online)', '- 19,90'],
+    [d(18), 'Loja de Roupas Centro - Parcela 2/5', '79,80'],
+    [d(15), 'Restaurante Sabor', '62,50'],
+    [d(12), 'Farmácia Saúde', '34,15'],
+    [d(11), 'Assinatura Exemplo', '1.200,00'],
+    [d(11), 'Crédito de "Assinatura Exemplo"', '- 1.200,00'],
+    [d(10), 'App de Transporte', '23,40'],
+    [d(8), 'Pagamento recebido', '- 912,44'],
+    [d(5), 'Loja Online', '39,80'],
+    [d(1), 'Eletrônicos Exemplo - Parcela 4/10', '129,90'],
+    [d(1), 'Curso Online - Parcela 1/3', '99,00']
+  ]
+  const cell = (v: string): string => (/[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  const text = ['date,title,amount', ...rows.map(([a, b, c]) => `${a},${cell(b)},"${c}"`)].join(
+    '\n'
+  )
+  return { name: `Nubank_${due}.csv`, text: `${text}\n` }
+}

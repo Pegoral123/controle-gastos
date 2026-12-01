@@ -6,6 +6,7 @@ import {
   ChartColumn,
   FileText,
   History,
+  ReceiptText,
   Repeat,
   Settings,
   Target
@@ -51,7 +52,8 @@ const nav = computed(() => [
   { to: '/contas-fixas', label: 'Contas fixas', match: '/contas-fixas', icon: Repeat },
   { to: '/metas', label: 'Metas', match: '/metas', icon: Target },
   { to: '/historico', label: 'Histórico', match: '/historico', icon: History },
-  { to: `/graficos/${routeKey.value}`, label: 'Gráficos', match: '/graficos', icon: ChartColumn }
+  { to: `/graficos/${routeKey.value}`, label: 'Gráficos', match: '/graficos', icon: ChartColumn },
+  { to: '/fatura', label: 'Fatura', match: '/fatura', icon: ReceiptText }
 ])
 const settingsLink = {
   to: '/configuracoes',
