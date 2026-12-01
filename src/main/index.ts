@@ -54,8 +54,12 @@ function start(): void {
   if (!isDev) Menu.setApplicationMenu(null)
 
   const resource = (name: string): string => path.join(app.getAppPath(), 'resources', name)
-  const appIcon = (): Electron.NativeImage => nativeImage.createFromPath(resource('icon.png'))
-  const bg = (): string => (nativeTheme.shouldUseDarkColors ? '#121417' : '#f4f5f7')
+  // ícone do gato: no Windows o .ico (16 a 256 px, nítido em qualquer escala); fora dele, PNG
+  const win = process.platform === 'win32'
+  const appIcon = (): Electron.NativeImage =>
+    nativeImage.createFromPath(resource(win ? 'icon.ico' : 'icon.png'))
+  // mesmo fundo do tema (--bg), para a janela não piscar ao abrir
+  const bg = (): string => (nativeTheme.shouldUseDarkColors ? '#13111a' : '#faf9fc')
 
   const webPreferences = (): WebPreferences => ({
     preload: path.join(__dirname, '../preload/index.js'),
@@ -168,7 +172,8 @@ function start(): void {
   }
 
   function createTray(): void {
-    tray = new Tray(nativeImage.createFromPath(resource('tray.png')))
+    // tray.png tem 16 px; o Electron pega tray@2x.png (32 px) sozinho em telas com escala 200%
+    tray = new Tray(nativeImage.createFromPath(resource(win ? 'icon.ico' : 'tray.png')))
     tray.setToolTip('Controle de Gastos')
     tray.setContextMenu(
       Menu.buildFromTemplate([

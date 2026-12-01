@@ -21,3 +21,28 @@ export function expenseLabelText(categoryName: string | undefined, description: 
   const l = expenseLabel(categoryName, description)
   return l.extra ? `${l.main} · ${l.extra}` : l.main
 }
+
+// ---------- reserva ----------
+// Na reserva, o tipo faz o papel da categoria: "Guardei" ou "Retirei" vem primeiro; a descrição
+// só aparece se existir. Descrições automáticas antigas ("Guardei", "Retirada") contam como vazias.
+const SAVING_DEFAULTS = new Set(['guardei', 'retirei', 'retirada'])
+
+export function savingTypeLabel(type: 'deposito' | 'retirada'): string {
+  return type === 'deposito' ? 'Guardei' : 'Retirei'
+}
+
+/** Descrição escrita pela pessoa ('' quando vazia ou automática). */
+export function savingDescription(description: string): string {
+  const d = description.trim()
+  return d && !SAVING_DEFAULTS.has(norm(d)) ? d : ''
+}
+
+export function savingLabel(type: 'deposito' | 'retirada', description: string): ExpenseLabel {
+  return { main: savingTypeLabel(type), extra: savingDescription(description) }
+}
+
+/** "Guardei" ou "Guardei · Viagem" */
+export function savingLabelText(type: 'deposito' | 'retirada', description: string): string {
+  const l = savingLabel(type, description)
+  return l.extra ? `${l.main} · ${l.extra}` : l.main
+}

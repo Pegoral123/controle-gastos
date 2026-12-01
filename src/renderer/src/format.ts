@@ -39,26 +39,51 @@ export interface Headline {
   detalhe: string
 }
 
-/** Frase do topo da tela Mês. `tempo`: passado, atual ou futuro em relação a hoje. */
+/**
+ * Frase do topo da tela Mês. O valor grande é a sobra de agora (recebido − pago − guardado):
+ * acompanha cada check de pago/recebido. O detalhe diz o que ainda falta e quanto sobra no fim.
+ * `tempo`: passado, atual ou futuro em relação a hoje.
+ */
 export function headline(
-  t: Pick<MonthTotals, 'sobraPrevista' | 'pendente'>,
+  t: Pick<
+    MonthTotals,
+    'sobraPrevista' | 'sobraRealizada' | 'pendente' | 'entradasPrevistas' | 'entradasRecebidas'
+  >,
   contasAPagar: number,
   currency: Currency,
   tempo: 'passado' | 'atual' | 'futuro' = 'atual'
 ): Headline {
-  const neg = t.sobraPrevista < 0
+  const c = { currency }
+  const neg = t.sobraRealizada < 0
   const verbo = tempo === 'passado' ? (neg ? 'Faltaram' : 'Sobraram') : neg ? 'Faltam' : 'Sobram'
-  const detalhe = neg
-    ? `O previsto passou da renda em ${money(t.sobraPrevista)} (negativo).`
-    : contasAPagar === 0
-      ? tempo === 'atual'
-        ? 'Tudo pago este mês.'
-        : 'Nenhuma conta a pagar.'
-      : `Se você pagar ${contasAPagar === 1 ? 'a conta prevista' : `as ${contasAPagar} contas previstas`}. Ainda falta pagar ${money(t.pendente, { currency })}.`
-  return {
-    verbo,
-    valor: money(Math.abs(t.sobraPrevista), { currency }),
-    positivo: !neg,
-    detalhe
+  const faltaReceber = t.entradasPrevistas - t.entradasRecebidas
+
+  const falta: string[] = []
+  if (faltaReceber > 0) falta.push(`receber ${money(faltaReceber, c)}`)
+  if (contasAPagar > 0) {
+    falta.push(
+      `pagar ${contasAPagar === 1 ? '1 conta' : `${contasAPagar} contas`} (${money(t.pendente, c)})`
+    )
   }
+
+  let detalhe: string
+  if (falta.length) {
+    const quando =
+      faltaReceber > 0 && contasAPagar > 0
+        ? 'Com tudo recebido e pago'
+        : faltaReceber > 0
+          ? 'Recebendo tudo'
+          : 'Pagando tudo'
+    const fim =
+      t.sobraPrevista < 0
+        ? `faltam ${money(-t.sobraPrevista, c)} (negativo)`
+        : `sobram ${money(t.sobraPrevista, c)}`
+    detalhe = `Ainda falta ${falta.join(' e ')}. ${quando}, ${fim}.`
+  } else if (neg) {
+    detalhe = 'Saiu mais do que entrou (negativo).'
+  } else {
+    detalhe = tempo === 'atual' ? 'Tudo pago e recebido este mês.' : 'Nenhuma conta a pagar.'
+  }
+
+  return { verbo, valor: money(Math.abs(t.sobraRealizada), c), positivo: !neg, detalhe }
 }

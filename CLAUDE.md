@@ -184,7 +184,16 @@ Base em `docs/REDESIGN-B.md` e mockups em `docs/redesign/`. Onde este arquivo di
   indicador de salvo (check verde que pulsa a cada gravação). Nada de vermelho/verde para valores de dinheiro.
 - **Números** com `tabular-nums`, à direita em listas/tabelas. Negativo = "−" (U+2212) + palavra
   ("Faltam", "(negativo)"). Formatação só por `src/renderer/src/format.ts` (`money`, `plural`, `headline`).
-- Tokens em `styles/main.css` (`.dark` / `.light` no `<html>`), Inter embutida (offline).
+- Tokens em `styles/main.css` (`.dark` / `.light` no `<html>`), Inter embutida (offline). Paleta tirada do ícone
+  do gato: destaque roxo (`#a98bf7` no escuro, `#6a3fd1` no claro) e cinzas levemente arroxeados. Texto e
+  destaque passam de 4.5:1 sobre `--bg`, `--surface` e `--surface-2`.
+- **Ícone do app**: `build/icon.ico` (instalador e .exe), `resources/icon.ico` (janela e bandeja no Windows),
+  `resources/icon.png` / `tray.png` / `tray@2x.png` (outros sistemas) e `src/renderer/src/assets/gato-64.png`
+  (marca na navegação, `image-rendering: pixelated`). É pixel art: ampliar só com vizinho mais próximo.
+- **Frase do topo do Mês** (`headline`): o valor grande é a sobra realizada (recebido − pago − guardado), que
+  muda a cada check; o detalhe diz o que falta receber/pagar e quanto sobra no fim (prevista).
+- **Rótulos**: gasto = "Categoria · descrição"; reserva = "Guardei/Retirei · descrição" (`labels.ts`).
+  Sem descrição (ou com a automática antiga "Guardei"/"Retirada"), só a primeira parte.
 - Navegação lateral com ícone + texto (184px): Mês, Relatório, Contas fixas, Metas, Histórico, Gráficos, Fatura ·
   Configurações (rota `/configuracoes`; `/ajustes` e `/config` redirecionam).
   Abaixo de 760px vira barra no topo (mês, Menu, Lançar), seções abertas (dá para recolher), diálogos em

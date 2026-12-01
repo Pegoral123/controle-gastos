@@ -1,7 +1,7 @@
 {
   "name": "controle-gastos",
   "productName": "Controle de Gastos",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Controle financeiro mensal e relatório do mês, com dados locais em JSON.",
   "main": "./out/main/index.js",
   "author": "Jhonathan",

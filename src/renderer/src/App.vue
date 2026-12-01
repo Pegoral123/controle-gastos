@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import gato from './assets/gato-64.png'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -137,7 +138,10 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
     <div v-else class="flex h-full" :class="narrow ? 'flex-col' : ''">
       <!-- janela larga: navegação lateral só com texto -->
       <aside v-if="!narrow" class="sidebar">
-        <div class="px-3 pt-5 pb-5 text-[15px] font-bold">Gastos</div>
+        <div class="brand">
+          <img :src="gato" alt="" width="24" height="24" class="brand-icon" />
+          Gastos
+        </div>
         <nav class="flex flex-col gap-0.5" aria-label="Seções">
           <RouterLink
             v-for="l in nav"
@@ -217,6 +221,19 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
 </template>
 
 <style scoped>
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 12px 18px;
+  font-size: 15px;
+  font-weight: 700;
+}
+/* pixel art: ampliar sem borrar */
+.brand-icon {
+  border-radius: 5px;
+  image-rendering: pixelated;
+}
 .sidebar {
   display: flex;
   flex-direction: column;

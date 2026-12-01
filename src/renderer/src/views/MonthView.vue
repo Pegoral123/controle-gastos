@@ -25,7 +25,13 @@ import {
 import { previewMonth } from '@shared/month'
 import { CURRENCIES } from '@shared/money'
 import type { Expense, GoalStatus, Income, Saving } from '@shared/schema'
-import { expenseLabel, expenseLabelText, type ExpenseLabel } from '@shared/labels'
+import {
+  expenseLabel,
+  expenseLabelText,
+  savingLabel,
+  savingLabelText,
+  type ExpenseLabel
+} from '@shared/labels'
 import { useDb } from '@/stores/db'
 import { useUi } from '@/stores/ui'
 import { useNarrow } from '@/composables/narrow'
@@ -594,9 +600,9 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
                   @click="readonly || edit('guardei', s.id)"
                 >
                   <span class="truncate"
-                    >{{ s.description
-                    }}<span class="text-ink-3">
-                      · {{ s.type === 'deposito' ? 'guardei' : 'retirei' }}</span
+                    >{{ savingLabel(s.type, s.description).main
+                    }}<span v-if="savingLabel(s.type, s.description).extra" class="text-ink-2">
+                      · {{ savingLabel(s.type, s.description).extra }}</span
                     ></span
                   >
                 </component>
@@ -604,14 +610,14 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
                 <span v-if="!readonly" class="row-actions">
                   <button
                     class="icon-btn"
-                    :aria-label="`Editar ${s.description}`"
+                    :aria-label="`Editar ${savingLabelText(s.type, s.description)}`"
                     @click="edit('guardei', s.id)"
                   >
                     <PencilLine :size="16" :stroke-width="1.5" />
                   </button>
                   <button
                     class="icon-btn"
-                    :aria-label="`Excluir ${s.description}`"
+                    :aria-label="`Excluir ${savingLabelText(s.type, s.description)}`"
                     @click="removeSaving(s)"
                   >
                     <Trash2 :size="16" :stroke-width="1.5" />

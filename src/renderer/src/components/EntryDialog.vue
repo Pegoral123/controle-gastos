@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { QuickEntry } from '@shared/api'
 import { currentMonthKey, monthLabel } from '@shared/dates'
+import { savingDescription } from '@shared/labels'
 import { useDb } from '@/stores/db'
 import { useUi } from '@/stores/ui'
 import Modal from './Modal.vue'
@@ -65,7 +66,8 @@ const initial = computed<EntryInitial | undefined>(() => {
   if (!s) return undefined
   return {
     amountCents: s.amountCents,
-    description: s.description,
+    // descrição automática antiga ("Guardei") não volta para o campo
+    description: savingDescription(s.description),
     monthKey: r.monthKey,
     date: s.date,
     savingType: s.type
