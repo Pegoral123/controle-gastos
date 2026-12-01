@@ -38,9 +38,9 @@ Também lê a fatura do cartão em CSV (Nubank e Itaú) e lança o total no mês
 - Backup diário antes da primeira gravação do dia em `backups/financas-YYYY-MM-DD.json`; ficam os 30 mais recentes.
 - Cópias preservadas (nunca apagadas pela rotação): `financas-corrompido-*`, `financas-antes-restaurar-*`,
   `financas-antes-importar-*`.
-- `schemaVersion` + `migrate()` em `src/shared/migrations.ts` (hoje v4; v1→v2 preenche `dueDate`/`paidAt`
+- `schemaVersion` + `migrate()` em `src/shared/migrations.ts` (hoje v5; v1→v2 preenche `dueDate`/`paidAt`
   dos gastos; v2→v3 cria `settings.currencyChanges` vazio; v3→v4 preenche `receivedAt` = `date` das entradas
-  já recebidas).
+  já recebidas; v4→v5 marca `completedIn` nas metas cujo último andamento marcado é "Concluí").
 - Load com falha (`corrupt` / `invalid` / `future-version`) bloqueia gravações e mostra a tela de recuperação.
 - Gravação com debounce de 400 ms (store `db`, watch profundo). Ao fechar: o main pede `app:flush-request` e
   espera até 2,5 s. Rede de segurança: `beforeunload` grava de forma síncrona (`db:saveSync`) se houver pendência.
@@ -51,7 +51,7 @@ Também lê a fatura do cartão em CSV (Nubank e Itaú) e lança o total no mês
 ```ts
 type Cents = number
 interface Db {
-  schemaVersion: 4
+  schemaVersion: 5
   settings: { theme: 'system' | 'light' | 'dark'; currencyChanges: { fromMonth: 'YYYY-MM'; currency: 'BRL' | 'EUR' | 'USD' }[]
               monthlyBudgetCents?: Cents; closeToTray: boolean; defaultOtherPayer?: string /* não usado */ }
   categories: { id; name; icon /* emoji */; kind: 'fixa' | 'variavel'; archived: boolean }[]
@@ -60,7 +60,8 @@ interface Db {
     amountCents: Cents; frequency: 'mensal' | 'anual'; dueDay?: 1..31; dueNextMonth?: boolean; month?: 1..12 /* anual */
     startMonth: 'YYYY-MM'; endMonth?: 'YYYY-MM'; active: boolean
   }[]
-  goals: { id; title; order: number; deadline?: IsoDate; archived: boolean; createdAt: IsoDate }[]
+  goals: { id; title; order: number; deadline?: IsoDate; archived: boolean; createdAt: IsoDate
+           completedIn?: 'YYYY-MM' /* mês em que foi marcada "Concluí" */ }[]
   months: Record<'YYYY-MM', {
     incomes:  { id; description; amountCents; date; received: boolean
                 receivedAt? /* preenchido ao marcar como recebido */; recurringId?; note? }[]
@@ -139,6 +140,11 @@ Gráficos (`charts.ts`, tela `ChartsView.vue`):
   meta no fim e a recoloca nos meses abertos como "sem avanço".
 - Excluir meta apaga a meta e os registros dela em todos os meses, inclusive fechados (sem `goalCheck`
   órfão). Sem modal: aviso com "Desfazer", que devolve tudo nas mesmas posições.
+- Concluir meta (`setGoalStatus`): "Concluí" num mês grava `completedIn` = esse mês; a meta sai dos meses
+  abertos seguintes (exceto onde tem andamento ou nota), não entra nos meses criados depois e vai para
+  "Concluídas" na aba Metas (com "Reabrir"). Avançou e Parou mantêm a meta ativa. Trocar "Concluí" por outro
+  andamento no mesmo mês reabre. Aviso com "Desfazer". Ao carregar, a regra roda de novo (idempotente).
+  Reativar uma meta arquivada também limpa `completedIn`.
 - Mês fechado fica só leitura e pode ser reaberto; seções vazias não aparecem no resumo.
 - "Fechar mês" fica só no Relatório (decisão do usuário). O Mês mostra "Reabrir mês" quando fechado.
 - Mês novo não abre sozinho: o usuário escolhe "Abrir com as contas fixas" ou "Abrir vazio".
@@ -179,10 +185,12 @@ Base em `docs/REDESIGN-B.md` e mockups em `docs/redesign/`. Onde este arquivo di
 - Tokens em `styles/main.css` (`.dark` / `.light` no `<html>`), Inter embutida (offline).
 - Navegação lateral com ícone + texto (184px): Mês, Relatório, Contas fixas, Metas, Histórico, Gráficos, Fatura ·
   Configurações (rota `/configuracoes`; `/ajustes` e `/config` redirecionam).
-  Abaixo de 760px vira barra no topo (mês, Menu, Lançar), seções recolhidas, diálogos em tela cheia.
+  Abaixo de 760px vira barra no topo (mês, Menu, Lançar), seções abertas (dá para recolher), diálogos em
+  tela cheia.
   Mínimo da janela: 400px.
-- Mês: saídas a pagar e pagas numa lista só, por vencimento (marcar não tira a linha do lugar); entradas igual.
-  Círculo de check marca com 1 clique; clicar na descrição abre a edição; metas com botões de 1 clique.
+- Mês: "Saídas" mostra o que falta pagar, por vencimento; o círculo de check marca como pago com 1 clique e
+  leva a linha para "Pagos", com o selo verde do dia. Entradas ficam no lugar, com o selo de recebido.
+  Clicar na descrição abre a edição; metas com botões de 1 clique. Todas as seções começam abertas.
 - Ações de linha aparecem no hover e no foco (`.row-actions` com largura zero, não `visibility:hidden`,
   para o Tab alcançar os botões).
 - Um só formulário de lançar/editar (`EntryForm`) no diálogo e na janela rápida, com abas Gasto · Entrada ·
