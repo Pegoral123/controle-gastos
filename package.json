@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "dist:win": "npm run build && electron-builder --win",
     "dist:portable": "npm run build && electron-builder --win portable --x64",
+    "dist:portatil": "npm run lint && npm run typecheck && npm test && electron-vite build && electron-builder --win zip --x64",
     "postinstall": "install-electron"
   },
   "dependencies": {
