@@ -49,7 +49,11 @@ if (!app.requestSingleInstanceLock()) {
 function start(): void {
   const storage = createStorage(dataDir)
 
-  app.setAppUserModelId(APP_ID)
+  // O Windows agrupa a barra de tarefas pelo AppUserModelID e guarda, para cada ID, o atalho fixado e o
+  // ícone. Em desenvolvimento quem roda é o electron.exe: com o mesmo ID, um atalho fixado no dev passava
+  // a valer para o app de verdade (ícone do Electron ou em branco). Por isso o dev tem um ID só dele.
+  const appUserModelId = isDev ? `${APP_ID}.dev` : APP_ID
+  app.setAppUserModelId(appUserModelId)
   if (!isDev) Menu.setApplicationMenu(null)
 
   const resource = (name: string): string => path.join(app.getAppPath(), 'resources', name)
@@ -62,16 +66,21 @@ function start(): void {
     const t = storage.current()?.settings.theme
     return t === 'light' ? '#faf9fc' : t === 'dark' ? '#07050b' : '#13111a'
   }
-  // Barra de tarefas do Windows: o app tem AppUserModelID próprio, e no zip portátil não há atalho
-  // no Menu Iniciar ligado a esse ID; sem isto o Windows mostra um ícone em branco. Aqui a janela
-  // diz qual ícone (o do .exe), nome e comando usar.
+  // Barra de tarefas do Windows: no zip portátil não há atalho no Menu Iniciar ligado ao ID; a janela
+  // diz qual ícone, nome e comando usar (é o que o Windows grava ao fixar na barra). Na versão de um
+  // .exe só, o .exe de verdade é PORTABLE_EXECUTABLE_FILE (o processo roda numa pasta temporária).
   const taskbarDetails = (w: BrowserWindow): void => {
-    if (!win || !app.isPackaged) return
+    if (!win) return
+    if (!app.isPackaged) {
+      w.setAppDetails({ appId: appUserModelId, appIconPath: resource('icon.ico'), appIconIndex: 0 })
+      return
+    }
+    const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
     w.setAppDetails({
-      appId: APP_ID,
-      appIconPath: process.execPath,
+      appId: appUserModelId,
+      appIconPath: exe,
       appIconIndex: 0,
-      relaunchCommand: `"${process.execPath}"`,
+      relaunchCommand: `"${exe}"`,
       relaunchDisplayName: 'Controle de Gastos'
     })
   }

@@ -195,8 +195,9 @@ Base em `docs/REDESIGN-B.md` e mockups em `docs/redesign/`. Onde este arquivo di
   `resources/icon.png` / `tray.png` / `tray@2x.png` (outros sistemas) e `src/renderer/src/assets/gato-128.png`
   (marca centralizada no topo da navegação, sem texto, `image-rendering: pixelated`). É pixel art: os tamanhos
   64–256 do .ico são o desenho de 32 px ampliado; ampliar só com vizinho mais próximo.
-- **Barra de tarefas (Windows)**: o app usa AppUserModelID próprio e o zip portátil não tem atalho no Menu
-  Iniciar; por isso a janela principal chama `setAppDetails` com o ícone do .exe (sem isso o ícone fica em branco).
+- **Barra de tarefas (Windows)**: o app usa AppUserModelID próprio (`br.jhonathan.controlegastos`; no dev,
+  `….dev`, para um atalho fixado com o electron.exe não valer para o app de verdade) e o zip portátil não tem
+  atalho no Menu Iniciar; por isso a janela principal chama `setAppDetails` com o ícone e o comando do .exe.
 - **Frase do topo do Mês** (`headline`): o valor grande é a sobra realizada (recebido − pago − guardado), que
   muda a cada check; o detalhe diz o que falta receber/pagar e quanto sobra no fim (prevista).
 - **Rótulos**: gasto = "Categoria · descrição"; reserva = "Guardei/Retirei · descrição" (`labels.ts`).
