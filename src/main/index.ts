@@ -8,7 +8,6 @@ import {
   ipcMain,
   Menu,
   nativeImage,
-  nativeTheme,
   Notification,
   shell,
   Tray,
@@ -58,8 +57,24 @@ function start(): void {
   const win = process.platform === 'win32'
   const appIcon = (): Electron.NativeImage =>
     nativeImage.createFromPath(resource(win ? 'icon.ico' : 'icon.png'))
-  // mesmo fundo do tema (--bg), para a janela não piscar ao abrir
-  const bg = (): string => (nativeTheme.shouldUseDarkColors ? '#13111a' : '#faf9fc')
+  // mesmo fundo do tema escolhido (--bg), para a janela não piscar ao abrir
+  const bg = (): string => {
+    const t = storage.current()?.settings.theme
+    return t === 'light' ? '#faf9fc' : t === 'dark' ? '#07050b' : '#13111a'
+  }
+  // Barra de tarefas do Windows: o app tem AppUserModelID próprio, e no zip portátil não há atalho
+  // no Menu Iniciar ligado a esse ID; sem isto o Windows mostra um ícone em branco. Aqui a janela
+  // diz qual ícone (o do .exe), nome e comando usar.
+  const taskbarDetails = (w: BrowserWindow): void => {
+    if (!win || !app.isPackaged) return
+    w.setAppDetails({
+      appId: APP_ID,
+      appIconPath: process.execPath,
+      appIconIndex: 0,
+      relaunchCommand: `"${process.execPath}"`,
+      relaunchDisplayName: 'Controle de Gastos'
+    })
+  }
 
   const webPreferences = (): WebPreferences => ({
     preload: path.join(__dirname, '../preload/index.js'),
@@ -120,6 +135,7 @@ function start(): void {
       webPreferences: webPreferences()
     })
     harden(mainWindow)
+    taskbarDetails(mainWindow)
     mainWindow.once('ready-to-show', () => {
       if (!startHidden) mainWindow?.show()
     })

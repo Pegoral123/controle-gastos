@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import gato from './assets/gato-64.png'
+import gato from './assets/gato-128.png'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -16,7 +16,7 @@ import { addMonths, currentMonthKey, monthLabel } from '@shared/dates'
 import { api, isWebPreview } from '@/api'
 import { useDb } from '@/stores/db'
 import { useUi } from '@/stores/ui'
-import { useTheme } from '@/composables/theme'
+import { applyTheme, useTheme } from '@/composables/theme'
 import { useNarrow } from '@/composables/narrow'
 import { isTyping, useHotkeys } from '@/composables/hotkeys'
 import ToastHost from '@/components/ToastHost.vue'
@@ -100,11 +100,7 @@ const offs: Array<() => void> = []
 onMounted(async () => {
   if (isQuickWindow) {
     const db = await api.db.peek()
-    const dark =
-      db?.settings.theme === 'dark' ||
-      (db?.settings.theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-    document.documentElement.classList.toggle('dark', dark)
-    document.documentElement.classList.toggle('light', !dark)
+    applyTheme(db?.settings.theme)
     return
   }
   offs.push(
@@ -139,8 +135,7 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
       <!-- janela larga: navegação lateral só com texto -->
       <aside v-if="!narrow" class="sidebar">
         <div class="brand">
-          <img :src="gato" alt="" width="24" height="24" class="brand-icon" />
-          Gastos
+          <img :src="gato" alt="Controle de Gastos" width="34" height="34" class="brand-icon" />
         </div>
         <nav class="flex flex-col gap-0.5" aria-label="Seções">
           <RouterLink
@@ -223,15 +218,12 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
 <style scoped>
 .brand {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 18px 12px 18px;
-  font-size: 15px;
-  font-weight: 700;
+  justify-content: center;
+  padding: 16px 0 14px;
 }
 /* pixel art: ampliar sem borrar */
 .brand-icon {
-  border-radius: 5px;
+  border-radius: 7px;
   image-rendering: pixelated;
 }
 .sidebar {

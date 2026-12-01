@@ -46,6 +46,24 @@
   --ok-bg: #dcf1ea;
   --ok-text: #06604d;
 }
+/* Escuro: quase preto, ainda puxado para o roxo do gato, com o mesmo roxo de destaque */
+:root.escuro {
+  color-scheme: dark;
+  --bg: #07050b;
+  --surface: #0e0b13;
+  --surface-2: #14101a;
+  --line: #19151f;
+  --line-strong: #221d2a;
+  --border: #2e2838;
+  --text: #ece8f4;
+  --text-2: #a69fb7;
+  --text-3: #8c859d;
+  --accent: #a98bf7;
+  --on-accent: #170f2b;
+  --bar-out: #5a5369;
+  --bar-save: #9b94ae;
+  --overlay: rgb(0 0 0 / 0.7);
+}
 :root {
   --font: 'Inter Variable', 'Inter', system-ui, sans-serif;
   --fs-display: 40px;

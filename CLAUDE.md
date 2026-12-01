@@ -187,9 +187,16 @@ Base em `docs/REDESIGN-B.md` e mockups em `docs/redesign/`. Onde este arquivo di
 - Tokens em `styles/main.css` (`.dark` / `.light` no `<html>`), Inter embutida (offline). Paleta tirada do ícone
   do gato: destaque roxo (`#a98bf7` no escuro, `#6a3fd1` no claro) e cinzas levemente arroxeados. Texto e
   destaque passam de 4.5:1 sobre `--bg`, `--surface` e `--surface-2`.
+- **Temas** (Configurações → Tema): Padrão (roxo escuro, `.dark`), Escuro (quase preto, `.dark.escuro`) e Claro
+  (`.light`). Nenhum acompanha o Windows. No JSON os valores continuam `'system' | 'dark' | 'light'` por
+  compatibilidade: `'system'` é o Padrão. Quem aplica é `applyTheme` (`composables/theme.ts`), também na janela
+  rápida; o fundo inicial da janela (`bg()` no main) segue o tema salvo.
 - **Ícone do app**: `build/icon.ico` (instalador e .exe), `resources/icon.ico` (janela e bandeja no Windows),
-  `resources/icon.png` / `tray.png` / `tray@2x.png` (outros sistemas) e `src/renderer/src/assets/gato-64.png`
-  (marca na navegação, `image-rendering: pixelated`). É pixel art: ampliar só com vizinho mais próximo.
+  `resources/icon.png` / `tray.png` / `tray@2x.png` (outros sistemas) e `src/renderer/src/assets/gato-128.png`
+  (marca centralizada no topo da navegação, sem texto, `image-rendering: pixelated`). É pixel art: os tamanhos
+  64–256 do .ico são o desenho de 32 px ampliado; ampliar só com vizinho mais próximo.
+- **Barra de tarefas (Windows)**: o app usa AppUserModelID próprio e o zip portátil não tem atalho no Menu
+  Iniciar; por isso a janela principal chama `setAppDetails` com o ícone do .exe (sem isso o ícone fica em branco).
 - **Frase do topo do Mês** (`headline`): o valor grande é a sobra realizada (recebido − pago − guardado), que
   muda a cada check; o detalhe diz o que falta receber/pagar e quanto sobra no fim (prevista).
 - **Rótulos**: gasto = "Categoria · descrição"; reserva = "Guardei/Retirei · descrição" (`labels.ts`).
