@@ -16,6 +16,10 @@ win:
     - target: nsis
       arch: [x64]
   icon: build/icon.png
+# versão portátil (npm run dist:portable): um .exe só, sem instalar; os dados ficam no mesmo lugar
+# do app instalado (%APPDATA%\Controle de Gastos)
+portable:
+  artifactName: Controle-de-Gastos-${version}-portatil.${ext}
 nsis:
   oneClick: false
   perMachine: false

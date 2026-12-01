@@ -8,7 +8,8 @@ import { createDemoDb } from './demo'
 
 export const isWebPreview = typeof window.api === 'undefined'
 
-const KEY = 'controle-gastos:db'
+// muda quando os dados de demonstração mudam, para a prévia não reaproveitar dados antigos
+const KEY = 'controle-gastos:demo-v3'
 
 function download(content: string, name: string, type: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }))

@@ -1,6 +1,8 @@
 node_modules/
 out/
 dist/
+# zip da versão portátil (npm run dist:portatil): passa de 100 MB, não vai para o GitHub
+entrega/
 # Dados pessoais: nunca versionar
 data/
 data-dev/

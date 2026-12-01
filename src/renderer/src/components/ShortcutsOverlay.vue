@@ -5,6 +5,8 @@ defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const rows: Array<[string[], string]> = [
   [['N'], 'Lançar gasto'],
+  [['E'], 'Lançar entrada'],
+  [['R'], 'Lançar na reserva'],
   [['Alt', '←'], 'Mês anterior'],
   [['Alt', '→'], 'Próximo mês'],
   [['Ctrl', 'Alt', 'G'], 'Lançamento rápido, de qualquer lugar (com o app na bandeja)'],

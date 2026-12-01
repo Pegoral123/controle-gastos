@@ -280,13 +280,18 @@ function start(): void {
     shortcut: SHORTCUT_LABEL,
     shortcutRegistered
   }))
-  ipcMain.handle('app:getLaunchAtLogin', () => app.getLoginItemSettings().openAtLogin)
+  // A versão portátil roda de uma pasta temporária que muda a cada abertura: o login precisa
+  // apontar para o .exe de verdade (PORTABLE_EXECUTABLE_FILE, definido pelo electron-builder).
+  // Ler e gravar com o mesmo caminho e argumentos, senão o Windows não reconhece o registro.
+  const portableExe = process.env.PORTABLE_EXECUTABLE_FILE
+  const loginItem = portableExe ? { path: portableExe, args: ['--hidden'] } : { args: ['--hidden'] }
+  ipcMain.handle('app:getLaunchAtLogin', () => app.getLoginItemSettings(loginItem).openAtLogin)
   ipcMain.handle('app:setLaunchAtLogin', (_e, enabled: unknown) => {
     // Em desenvolvimento não registra (registraria o electron.exe de dev no login).
     if (!isDev && typeof enabled === 'boolean') {
-      app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] })
+      app.setLoginItemSettings({ openAtLogin: enabled, ...loginItem })
     }
-    return app.getLoginItemSettings().openAtLogin
+    return app.getLoginItemSettings(loginItem).openAtLogin
   })
 
   let quickSeq = 0

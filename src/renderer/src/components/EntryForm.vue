@@ -53,6 +53,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   submit: [entry: QuickEntry, another: boolean]
   createCategory: [name: string, done: (id: string | null) => void]
+  /** o tipo mudou pelas abas Gasto / Entrada / Reserva */
+  kindChange: [kind: Kind]
 }>()
 
 const today = todayIso()
@@ -80,6 +82,7 @@ watch(
   () => props.kind,
   (k) => (kind.value = k)
 )
+watch(kind, (k) => emit('kindChange', k))
 
 const currency = computed<Currency>(() =>
   props.currencyFor && MonthKey.safeParse(monthKey.value).success

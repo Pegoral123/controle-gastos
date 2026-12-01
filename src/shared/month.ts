@@ -80,8 +80,9 @@ export function createMonth(
   const { fromRecurring = true, now = new Date() } = options
   const preview = fromRecurring ? previewMonth(db, key) : { incomes: [], expenses: [] }
 
+  // metas concluídas antes deste mês não entram mais
   const goalChecks = db.goals
-    .filter((g) => !g.archived)
+    .filter((g) => !g.archived && (!g.completedIn || key <= g.completedIn))
     .sort((a, b) => a.order - b.order)
     .map((g) => ({ goalId: g.id, status: 'sem_avanco' as const, note: '' }))
 
@@ -224,8 +225,10 @@ export function dueAlerts(m: Month, today: string, days = 3): DueAlert[] {
  * atual, para aparecer no relatório sem precisar recriar o mês.
  */
 export function addGoalToOpenMonths(db: Db, goalId: string, fromKey: string): void {
+  const goal = db.goals.find((g) => g.id === goalId)
   for (const [key, m] of Object.entries(db.months)) {
     if (key < fromKey || m.closed) continue
+    if (goal?.completedIn && key > goal.completedIn) continue
     if (!m.goalChecks.some((g) => g.goalId === goalId)) {
       m.goalChecks.push({ goalId, status: 'sem_avanco', note: '' })
     }

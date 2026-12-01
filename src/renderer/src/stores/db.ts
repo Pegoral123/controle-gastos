@@ -3,7 +3,8 @@
 import { defineStore } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { LoadResult, QuickEntry, QuickResult } from '@shared/api'
-import type { Category, Db, Expense, Income, Month, Recurring } from '@shared/schema'
+import type { Category, Db, Expense, GoalStatus, Income, Month, Recurring } from '@shared/schema'
+import { IsoDate } from '@shared/schema'
 import {
   applyEntry,
   knownDescriptions,
@@ -30,10 +31,14 @@ import {
 import { newId } from '@shared/ids'
 import {
   cleanupArchivedGoals,
+  cleanupCompletedGoals,
   deleteGoal,
   removeGoalFromOpenMonths,
+  reopenGoal as reopenGoalShared,
   restoreChecks,
-  restoreGoal
+  restoreGoal,
+  setGoalStatus as setGoalStatusShared,
+  undoGoalStatus
 } from '@shared/goals'
 import { CURRENCIES, type Currency } from '@shared/money'
 import { currencyFor, removeCurrencyChange, setCurrencyFrom } from '@shared/currency'
@@ -90,8 +95,9 @@ export const useDb = defineStore('db', () => {
       db.value = r.db
       loadError.value = null
       status.value = 'ready'
-      // metas arquivadas antes da regra atual: tira dos meses abertos (idempotente)
-      const cleaned = cleanupArchivedGoals(db.value, currentMonthKey()) > 0
+      // metas arquivadas ou concluídas: tira dos meses abertos que não devem ter (idempotente)
+      const cleaned =
+        cleanupArchivedGoals(db.value, currentMonthKey()) + cleanupCompletedGoals(db.value) > 0
       void nextTick(() => {
         suppress = false
         if (cleaned) {
@@ -267,7 +273,22 @@ export const useDb = defineStore('db', () => {
 
   function markReceived(key: string, id: string, received = true): void {
     const i = month(key)?.incomes.find((x) => x.id === id)
-    if (i) i.received = received
+    if (!i) return
+    i.received = received
+    if (received) i.receivedAt = todayIso()
+    else delete i.receivedAt
+  }
+
+  /** Corrige o dia do pagamento de um gasto já pago (selo "pago em"). */
+  function setPaidAt(key: string, id: string, date: string): void {
+    const e = month(key)?.expenses.find((x) => x.id === id)
+    if (e && e.status === 'pago' && IsoDate.safeParse(date).success) e.paidAt = date
+  }
+
+  /** Corrige o dia do recebimento de uma entrada já recebida (selo "recebido em"). */
+  function setReceivedAt(key: string, id: string, date: string): void {
+    const i = month(key)?.incomes.find((x) => x.id === id)
+    if (i && i.received && IsoDate.safeParse(date).success) i.receivedAt = date
   }
 
   const descriptions = computed(() => (db.value ? knownDescriptions(db.value) : []))
@@ -444,7 +465,9 @@ export const useDb = defineStore('db', () => {
 
   function moveGoal(id: string, dir: -1 | 1): void {
     if (!db.value) return
-    const active = db.value.goals.filter((g) => !g.archived).sort((a, b) => a.order - b.order)
+    const active = db.value.goals
+      .filter((g) => !g.archived && !g.completedIn)
+      .sort((a, b) => a.order - b.order)
     const i = active.findIndex((g) => g.id === id)
     const j = i + dir
     const a = active[i]
@@ -458,6 +481,7 @@ export const useDb = defineStore('db', () => {
     if (!g || !db.value) return
     if (!archived) {
       g.archived = false
+      delete g.completedIn // reativar volta a meta para as ativas
       g.order =
         Math.max(
           0,
@@ -485,6 +509,43 @@ export const useDb = defineStore('db', () => {
         }
       }
     })
+  }
+
+  /** Andamento da meta no mês. "Concluí" encerra a meta (aviso com Desfazer). */
+  function setGoalStatus(key: string, goalId: string, status: GoalStatus): void {
+    const d = db.value
+    if (!d) return
+    const r = setGoalStatusShared(d, key, goalId, status)
+    if (!r) return
+    if (r.completed) {
+      const removed = r.removed.map((x) => x.key)
+      ui.toast({
+        message: `Meta concluída: foi para Concluídas, na aba Metas, e não aparece nos próximos meses${
+          removed.length ? ` (saiu de ${joinMonths(removed)})` : ''
+        }.`,
+        tone: 'success',
+        action: {
+          label: 'Desfazer',
+          run: () => {
+            if (db.value === d) undoGoalStatus(d, key, goalId, r)
+          }
+        }
+      })
+    } else if (r.reopened) {
+      ui.toast({ message: 'Meta reaberta: volta a aparecer nos próximos meses.' })
+    }
+  }
+
+  /** Reabre uma meta concluída (aba Metas). */
+  function reopenGoal(id: string): void {
+    const d = db.value
+    if (!d) return
+    const from = reopenGoalShared(d, id)
+    if (from) {
+      ui.toast({
+        message: `Meta reaberta: volta a aparecer nos meses abertos depois de ${monthWord(from)}.`
+      })
+    }
   }
 
   function removeGoal(id: string): void {
@@ -537,6 +598,8 @@ export const useDb = defineStore('db', () => {
     updateEntry,
     markPaid,
     markReceived,
+    setPaidAt,
+    setReceivedAt,
     descriptions,
     payers,
     suggest,
@@ -551,6 +614,8 @@ export const useDb = defineStore('db', () => {
     addGoal,
     moveGoal,
     setGoalArchived,
+    setGoalStatus,
+    reopenGoal,
     removeGoal,
     replaceWith,
     monthKeysSorted

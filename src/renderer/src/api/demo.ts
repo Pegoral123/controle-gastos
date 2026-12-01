@@ -60,6 +60,18 @@ export function createDemoDb(now: Date = new Date()): Db {
   goals.forEach((title, i) =>
     db.goals.push({ id: newId(), title, order: i + 1, archived: false, createdAt: `${first}-01` })
   )
+  // meta concluída em outubro: some dos meses seguintes e aparece em Concluídas
+  const doneGoalId = newId()
+  const doneIn = addMonths(first, 4)
+  db.goals.push({
+    id: doneGoalId,
+    title: 'Organizar os documentos da casa',
+    order: goals.length + 1,
+    archived: false,
+    createdAt: `${first}-01`,
+    completedIn: doneIn
+  })
+  const doneStatuses = ['sem_avanco', 'avancou', 'avancou', 'pausada', 'concluida'] as const
 
   // variações fixas (sem aleatoriedade) para os gráficos terem forma
   const cartao = [82000, 91500, 76000, 104000, 88000, 95000, 61000]
@@ -97,7 +109,10 @@ export function createDemoDb(now: Date = new Date()): Db {
         e.note = 'Ajuda neste mês'
       }
     }
-    for (const inc of m.incomes) inc.received = !isCurrent || inc.date <= today
+    for (const inc of m.incomes) {
+      inc.received = !isCurrent || inc.date <= today
+      if (inc.received) inc.receivedAt = inc.date
+    }
     if (isCurrent) {
       // mostra na demonstração uma conta atrasada e uma entrada ainda não recebida
       const internet = m.expenses.find((e) => e.categoryId === cat('Internet'))
@@ -106,7 +121,18 @@ export function createDemoDb(now: Date = new Date()): Db {
         delete internet.paidAt
       }
       const aluguel = m.incomes.find((x) => x.description.startsWith('Aluguel'))
-      if (aluguel) aluguel.received = false
+      if (aluguel) {
+        aluguel.received = false
+        delete aluguel.receivedAt
+      }
+      // uma conta paga adiantada hoje, para o selo verde "pago" aparecer no mês atual
+      const early = m.expenses
+        .filter((e) => e.status === 'pendente' && e.categoryId !== cat('Internet'))
+        .sort((a, b) => ((a.dueDate ?? a.date) < (b.dueDate ?? b.date) ? -1 : 1))[0]
+      if (early) {
+        early.status = 'pago'
+        early.paidAt = today
+      }
     }
 
     const add = (categoryId: string, description: string, cents: number, d: number) => {
@@ -140,13 +166,16 @@ export function createDemoDb(now: Date = new Date()): Db {
     add(cat('Lazer'), 'Cinema e lanche', lazer[i]!, 14)
     add(cat('Transporte'), 'Passagens', transporte[i]!, 2)
 
-    m.savings.push({
-      id: newId(),
-      description: 'Reserva',
-      amountCents: guardei[i]!,
-      date: day(6),
-      type: 'deposito'
-    })
+    // no mês atual, o depósito na reserva só entra depois do dia 6 (nada com data futura)
+    if (!isCurrent || day(6) <= today) {
+      m.savings.push({
+        id: newId(),
+        description: 'Reserva',
+        amountCents: guardei[i]!,
+        date: day(6),
+        type: 'deposito'
+      })
+    }
     if (i === 3) {
       m.savings.push({
         id: newId(),
@@ -158,7 +187,10 @@ export function createDemoDb(now: Date = new Date()): Db {
     }
 
     m.goalChecks.forEach((g, gi) => {
-      g.status = statuses[i]![gi] ?? 'sem_avanco'
+      g.status =
+        g.goalId === doneGoalId
+          ? (doneStatuses[i] ?? 'sem_avanco')
+          : (statuses[i]![gi] ?? 'sem_avanco')
       g.note = g.status === 'avancou' && gi === 0 ? 'Duas aulas na semana' : ''
     })
     if (!isCurrent) {
@@ -172,4 +204,38 @@ export function createDemoDb(now: Date = new Date()): Db {
     db.months[key] = m
   }
   return db
+}
+
+/**
+ * Fatura de DEMONSTRAÇÃO no formato do CSV do Nubank (date,title,amount), com compras do mês
+ * passado e vencimento no dia 8 deste mês. Tudo fictício.
+ */
+export function demoInvoiceCsv(now: Date = new Date()): { name: string; text: string } {
+  const current = currentMonthKey(now)
+  const month = addMonths(current, -1)
+  const due = dateInMonth(current, 8)
+  const d = (day: number): string => dateInMonth(month, day)
+  const rows: Array<[string, string, string]> = [
+    [d(28), 'Padaria Pão Quente', '18,90'],
+    [d(27), 'Mercado Bom Preço', '214,37'],
+    [d(26), 'IOF de "Streaming Global"', '1,93'],
+    [d(26), 'Streaming Global', '55,90'],
+    [d(22), 'Posto Avenida', '150,00'],
+    [d(20), 'Estorno de "Loja Online" (Loja Online)', '- 19,90'],
+    [d(18), 'Loja de Roupas Centro - Parcela 2/5', '79,80'],
+    [d(15), 'Restaurante Sabor', '62,50'],
+    [d(12), 'Farmácia Saúde', '34,15'],
+    [d(11), 'Assinatura Exemplo', '1.200,00'],
+    [d(11), 'Crédito de "Assinatura Exemplo"', '- 1.200,00'],
+    [d(10), 'App de Transporte', '23,40'],
+    [d(8), 'Pagamento recebido', '- 912,44'],
+    [d(5), 'Loja Online', '39,80'],
+    [d(1), 'Eletrônicos Exemplo - Parcela 4/10', '129,90'],
+    [d(1), 'Curso Online - Parcela 1/3', '99,00']
+  ]
+  const cell = (v: string): string => (/[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  const text = ['date,title,amount', ...rows.map(([a, b, c]) => `${a},${cell(b)},"${c}"`)].join(
+    '\n'
+  )
+  return { name: `Nubank_${due}.csv`, text: `${text}\n` }
 }

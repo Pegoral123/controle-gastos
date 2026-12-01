@@ -3,11 +3,16 @@ import { describe, expect, it } from 'vitest'
 import type { Db, GoalCheck } from '../schema'
 import {
   cleanupArchivedGoals,
+  cleanupCompletedGoals,
   deleteGoal,
   removeGoalFromOpenMonths,
+  reopenGoal,
   restoreChecks,
-  restoreGoal
+  restoreGoal,
+  setGoalStatus,
+  undoGoalStatus
 } from '../goals'
+import { createMonth } from '../month'
 import { emptyMonth, makeDb } from './fixtures'
 
 function check(goalId: string, partial: Partial<GoalCheck> = {}): GoalCheck {
@@ -125,5 +130,81 @@ describe('excluir meta', () => {
   it('meta inexistente não faz nada', () => {
     const db = setup()
     expect(deleteGoal(db, 'x')).toBeNull()
+  })
+})
+
+describe('concluir meta ("Concluí" encerra a meta)', () => {
+  it('Concluí num mês tira a meta dos meses abertos seguintes; o próprio mês e os anteriores ficam', () => {
+    const db = setup()
+    const r = setGoalStatus(db, '2026-01', 'b', 'concluida')
+    expect(r).toMatchObject({ completed: true, reopened: false })
+    expect(db.goals.find((g) => g.id === 'b')?.completedIn).toBe('2026-01')
+    expect(ids(db, '2026-01')).toEqual(['a', 'b', 'c'])
+    expect(ids(db, '2026-02')).toEqual(['a', 'b', 'c']) // fechado
+    expect(ids(db, '2026-03')).toEqual(['a', 'c'])
+    expect(ids(db, '2026-04')).toEqual(['a', 'c'])
+    // mês criado depois não recebe a meta concluída
+    expect(createMonth(db, '2026-05').goalChecks.map((c) => c.goalId)).toEqual(['a', 'c'])
+    // mês anterior à conclusão, criado agora, ainda recebe
+    expect(createMonth(db, '2025-12').goalChecks.map((c) => c.goalId)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('Avançou e Parou mantêm a meta ativa', () => {
+    const db = setup()
+    expect(setGoalStatus(db, '2026-03', 'a', 'avancou')).toMatchObject({ completed: false })
+    expect(setGoalStatus(db, '2026-03', 'a', 'pausada')).toMatchObject({ completed: false })
+    expect(db.goals.find((g) => g.id === 'a')?.completedIn).toBeUndefined()
+    expect(ids(db, '2026-04')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('mês seguinte com andamento ou nota fica como histórico', () => {
+    const db = setup()
+    db.months['2026-04']!.goalChecks[1]!.note = 'já comecei'
+    const r = setGoalStatus(db, '2026-03', 'b', 'concluida')
+    expect(r?.kept).toEqual(['2026-04'])
+    expect(ids(db, '2026-04')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('trocar Concluí por outro andamento no mesmo mês reabre a meta', () => {
+    const db = setup()
+    setGoalStatus(db, '2026-01', 'b', 'concluida')
+    const r = setGoalStatus(db, '2026-01', 'b', 'avancou')
+    expect(r).toMatchObject({ reopened: true })
+    expect(db.goals.find((g) => g.id === 'b')?.completedIn).toBeUndefined()
+    expect(ids(db, '2026-03')).toContain('b')
+    expect(ids(db, '2026-04')).toContain('b')
+  })
+
+  it('desfazer volta o andamento, a conclusão e os registros nas mesmas posições', () => {
+    const db = setup()
+    const r = setGoalStatus(db, '2026-01', 'b', 'concluida')!
+    undoGoalStatus(db, '2026-01', 'b', r)
+    expect(db.goals.find((g) => g.id === 'b')?.completedIn).toBeUndefined()
+    expect(db.months['2026-01']!.goalChecks[1]?.status).toBe('sem_avanco')
+    expect(ids(db, '2026-03')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('reabrir pela aba Metas devolve a meta aos meses abertos depois da conclusão', () => {
+    const db = setup()
+    setGoalStatus(db, '2026-01', 'c', 'concluida')
+    expect(reopenGoal(db, 'c')).toBe('2026-01')
+    expect(db.goals.find((g) => g.id === 'c')?.completedIn).toBeUndefined()
+    expect(ids(db, '2026-03')).toContain('c')
+    expect(db.months['2026-01']!.goalChecks[2]?.status).toBe('concluida') // histórico fica
+    expect(reopenGoal(db, 'c')).toBeNull()
+  })
+
+  it('mês fechado não muda', () => {
+    const db = setup()
+    expect(setGoalStatus(db, '2026-02', 'a', 'concluida')).toBeNull()
+    expect(db.goals.find((g) => g.id === 'a')?.completedIn).toBeUndefined()
+  })
+
+  it('ao carregar, tira a meta concluída dos meses abertos seguintes (idempotente)', () => {
+    const db = setup()
+    db.goals.find((g) => g.id === 'a')!.completedIn = '2026-01'
+    expect(cleanupCompletedGoals(db)).toBe(2)
+    expect(ids(db, '2026-03')).toEqual(['b', 'c'])
+    expect(cleanupCompletedGoals(db)).toBe(0)
   })
 })

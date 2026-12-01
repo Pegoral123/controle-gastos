@@ -46,13 +46,66 @@ describe('migrate e validação', () => {
     const r = migrate(v1)
     expect(r).toMatchObject({ ok: true, migratedFrom: 1 })
     if (!r.ok) return
-    expect(r.db.schemaVersion).toBe(3)
+    expect(r.db.schemaVersion).toBe(5)
     expect(r.db.settings.currencyChanges).toEqual([])
     const [luz, mercado] = r.db.months['2026-03']!.expenses
     expect(luz).toMatchObject({ dueDate: '2026-03-10' })
     expect(luz?.paidAt).toBeUndefined()
     expect(mercado).toMatchObject({ paidAt: '2026-03-03' })
     expect(mercado?.dueDate).toBeUndefined()
+  })
+
+  it('migra a v3: entrada recebida ganha a data de recebimento', () => {
+    const v3 = JSON.parse(JSON.stringify(makeDb()))
+    v3.schemaVersion = 3
+    v3.months['2026-04'] = {
+      expenses: [],
+      savings: [],
+      goalChecks: [],
+      journal: { sections: [] },
+      closed: false,
+      createdAt: '2026-04-01T10:00',
+      incomes: [
+        { id: 'a', description: 'Salário', amountCents: 100, date: '2026-04-05', received: true },
+        { id: 'b', description: 'Freela', amountCents: 50, date: '2026-04-20', received: false }
+      ]
+    }
+    const r = migrate(v3)
+    expect(r).toMatchObject({ ok: true, migratedFrom: 3 })
+    if (!r.ok) return
+    expect(r.db.schemaVersion).toBe(5)
+    const [salario, freela] = r.db.months['2026-04']!.incomes
+    expect(salario?.receivedAt).toBe('2026-04-05')
+    expect(freela?.receivedAt).toBeUndefined()
+  })
+
+  it('migra a v4: meta cujo último andamento marcado é Concluí fica concluída', () => {
+    const v4 = JSON.parse(JSON.stringify(makeDb()))
+    v4.schemaVersion = 4
+    v4.goals = [
+      { id: 'g1', title: 'Fim', order: 1, archived: false, createdAt: '2026-01-01' },
+      { id: 'g2', title: 'Continua', order: 2, archived: false, createdAt: '2026-01-01' }
+    ]
+    const month = (s1: string, s2: string) => ({
+      incomes: [],
+      expenses: [],
+      savings: [],
+      journal: { sections: [] },
+      closed: false,
+      createdAt: '2026-01-01T10:00',
+      goalChecks: [
+        { goalId: 'g1', status: s1, note: '' },
+        { goalId: 'g2', status: s2, note: '' }
+      ]
+    })
+    v4.months['2026-01'] = month('avancou', 'concluida')
+    v4.months['2026-02'] = month('concluida', 'avancou')
+    v4.months['2026-03'] = month('sem_avanco', 'sem_avanco')
+    const r = migrate(v4)
+    expect(r).toMatchObject({ ok: true, migratedFrom: 4 })
+    if (!r.ok) return
+    expect(r.db.goals[0]?.completedIn).toBe('2026-02')
+    expect(r.db.goals[1]?.completedIn).toBeUndefined()
   })
 
   it('recusa versão futura com mensagem clara', () => {

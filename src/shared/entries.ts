@@ -1,7 +1,7 @@
 import type { QuickEntry, QuickResult } from './api'
 import type { Db } from './schema'
 import { IsoDate, MonthKey } from './schema'
-import { monthLabel } from './dates'
+import { monthLabel, todayIso } from './dates'
 import { newId } from './ids'
 import { ensureMonth } from './month'
 
@@ -56,6 +56,7 @@ export function applyEntry(db: Db, entry: QuickEntry, now?: Date): QuickResult {
       amountCents: entry.amountCents,
       date: entry.date,
       received: entry.received,
+      ...(entry.received ? { receivedAt: notAfterToday(entry.date, now) } : {}),
       ...(entry.note?.trim() ? { note: entry.note.trim() } : {})
     })
   } else {
@@ -69,6 +70,12 @@ export function applyEntry(db: Db, entry: QuickEntry, now?: Date): QuickResult {
     })
   }
   return { ok: true, monthKey: key }
+}
+
+/** Recebimento não fica no futuro: uma entrada prevista para depois de hoje conta como hoje. */
+function notAfterToday(date: string, now?: Date): string {
+  const today = todayIso(now)
+  return date > today ? today : date
 }
 
 export interface EntryRef {
@@ -146,6 +153,10 @@ export function updateEntry(db: Db, ref: EntryRef, entry: QuickEntry, now?: Date
     inc.description = description || 'Entrada'
     inc.amountCents = entry.amountCents
     inc.date = entry.date
+    if (entry.received) {
+      // continua recebida: mantém o dia do recebimento; acabou de ser recebida: usa a data
+      if (!inc.received || !inc.receivedAt) inc.receivedAt = notAfterToday(entry.date, now)
+    } else delete inc.receivedAt
     inc.received = entry.received
     applyNote(inc, entry.note)
     if (moving) {

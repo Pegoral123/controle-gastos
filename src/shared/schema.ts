@@ -53,7 +53,9 @@ export const GoalSchema = z.object({
   order: z.number().int(),
   deadline: IsoDate.optional(),
   archived: z.boolean(),
-  createdAt: IsoDate
+  createdAt: IsoDate,
+  /** Mês em que a meta foi marcada como "Concluí": ela não entra nos meses seguintes. */
+  completedIn: MonthKey.optional()
 })
 
 export const IncomeSchema = z.object({
@@ -62,6 +64,8 @@ export const IncomeSchema = z.object({
   amountCents: Cents,
   date: IsoDate,
   received: z.boolean(),
+  /** Dia em que foi recebido (preenchido ao marcar como recebido). */
+  receivedAt: IsoDate.optional(),
   recurringId: Id.optional(),
   note: Text.optional()
 })
@@ -142,7 +146,7 @@ export const SettingsSchema = z.object({
 })
 
 export const DbSchema = z.object({
-  schemaVersion: z.literal(3),
+  schemaVersion: z.literal(5),
   settings: SettingsSchema,
   categories: z.array(CategorySchema),
   recurring: z.array(RecurringSchema),

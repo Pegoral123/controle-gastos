@@ -10,7 +10,8 @@ Pré-requisito: Node.js 22 ou mais novo.
 ```bash
 npm install        # instala as dependências e já baixa o Electron (script postinstall)
 npm run dev        # abre o app em modo desenvolvimento (dados separados em data-dev/)
-npm run dist:win   # gera o instalador em dist/Controle de Gastos Setup 1.0.0.exe
+npm run dist:win        # gera o instalador em dist/Controle de Gastos Setup 1.1.0.exe
+npm run dist:portable   # gera a versão portátil em dist/Controle-de-Gastos-1.1.0-portatil.exe
 ```
 
 O `npm install` baixa o Electron pelo script `postinstall` (`install-electron`). Se o `npm run dev`
@@ -19,6 +20,15 @@ parar com "Electron uninstall", rode `npx install-electron` na pasta do projeto 
 
 O instalador cria o atalho na área de trabalho e no menu Iniciar. Como o app não tem assinatura
 digital, o Windows SmartScreen pode avisar na primeira vez: "Mais informações" → "Executar assim mesmo".
+
+### Versão portátil
+
+`Controle-de-Gastos-<versão>-portatil.exe` é um arquivo só, que roda sem instalar (dá para levar num
+pendrive ou mandar para outra pessoa). A cada abertura ele se descompacta numa pasta temporária, então
+leva alguns segundos para aparecer. Os dados ficam no mesmo lugar do app instalado
+(`%APPDATA%\Controle de Gastos`): no mesmo computador, instalado e portátil usam os mesmos dados.
+"Iniciar com o Windows" aponta para o `.exe` portátil; se mover o arquivo de pasta, desligue e ligue
+de novo em Configurações. O aviso do SmartScreen é o mesmo do instalador.
 
 Outros comandos:
 
@@ -33,7 +43,7 @@ Outros comandos:
 
 |                                 | Caminho                                               |
 | ------------------------------- | ----------------------------------------------------- |
-| App instalado                   | `%APPDATA%\Controle de Gastos\data\financas.json`     |
+| App instalado ou portátil       | `%APPDATA%\Controle de Gastos\data\financas.json`     |
 | Desenvolvimento (`npm run dev`) | `%APPDATA%\Controle de Gastos\data-dev\financas.json` |
 | Backups                         | pasta `backups\` ao lado do arquivo                   |
 

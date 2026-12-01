@@ -2,7 +2,14 @@
 // Metas: tabela com o andamento dos 3 últimos meses, escrito (sem cor nem ícone).
 import { computed, nextTick, ref } from 'vue'
 import { PencilLine } from 'lucide-vue-next'
-import { addMonths, currentMonthKey, fullDateLabel, MONTH_SHORT, splitKey } from '@shared/dates'
+import {
+  addMonths,
+  currentMonthKey,
+  fullDateLabel,
+  MONTH_NAMES,
+  MONTH_SHORT,
+  splitKey
+} from '@shared/dates'
 import { useDb } from '@/stores/db'
 import { goalStatusText } from '@/composables/goalStatus'
 
@@ -12,10 +19,22 @@ const months = [addMonths(cur, -2), addMonths(cur, -1), cur]
 const short = (k: string): string => MONTH_SHORT[splitKey(k).month - 1]!
 
 const active = computed(() =>
-  (store.db?.goals ?? []).filter((g) => !g.archived).sort((a, b) => a.order - b.order)
+  (store.db?.goals ?? [])
+    .filter((g) => !g.archived && !g.completedIn)
+    .sort((a, b) => a.order - b.order)
 )
+/** Concluídas ("Concluí" num mês), da mais recente para a mais antiga. */
+const completed = computed(() =>
+  (store.db?.goals ?? [])
+    .filter((g) => !g.archived && g.completedIn)
+    .sort((a, b) => (a.completedIn! < b.completedIn! ? 1 : -1))
+)
+const monthName = (k: string): string => {
+  const { year, month } = splitKey(k)
+  return `${MONTH_NAMES[month - 1]!.toLowerCase()} de ${year}`
+}
 const archived = computed(() => (store.db?.goals ?? []).filter((g) => g.archived))
-const showArchived = ref(false)
+const showArchived = ref(true)
 
 function statusIn(goalId: string, k: string): string {
   const c = store.month(k)?.goalChecks.find((g) => g.goalId === goalId)
@@ -71,9 +90,9 @@ function removeEditing(id: string): void {
   <div class="page">
     <h1 class="page-title">Metas</h1>
     <p class="mt-2 text-ink-2">
-      Cada meta aparece no relatório dos meses abertos para você marcar o andamento. Arquivar para
-      de acompanhar a meta: ela sai deste mês em diante, e o histórico (meses com andamento ou nota)
-      continua. Excluir apaga a meta de todos os meses.
+      Cada meta aparece nos meses abertos para você marcar o andamento. Avançou e Parou mantêm a
+      meta ativa; Concluí encerra a meta: ela vem para Concluídas e não aparece nos meses seguintes.
+      Arquivar para de acompanhar a meta sem concluir, e excluir apaga a meta de todos os meses.
     </p>
 
     <section class="mt-10">
@@ -194,7 +213,32 @@ function removeEditing(id: string): void {
           </tbody>
         </table>
       </div>
+    </section>
 
+    <section class="mt-10">
+      <h2 class="section-title border-b border-line-strong px-2 pb-2.5">
+        Concluídas · {{ completed.length }}
+      </h2>
+      <p v-if="!completed.length" class="caption px-2 py-4">
+        Nenhuma meta concluída ainda. Marque Concluí no mês em que terminar.
+      </p>
+      <ul v-else>
+        <li
+          v-for="g in completed"
+          :key="g.id"
+          class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-2 py-2.5"
+        >
+          <span class="min-w-0 flex-1">{{ g.title }}</span>
+          <span class="caption">concluída em {{ monthName(g.completedIn!) }}</span>
+          <span class="flex gap-2">
+            <button class="btn-text h-7" @click="store.removeGoal(g.id)">Excluir</button>
+            <button class="btn-text h-7" @click="store.reopenGoal(g.id)">Reabrir</button>
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="mt-8">
       <button
         v-if="archived.length"
         class="btn-text mt-3"
