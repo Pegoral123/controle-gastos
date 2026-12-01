@@ -13,7 +13,9 @@ Também lê a fatura do cartão em CSV (Nubank e Itaú) e lança o total no mês
 - Gráficos em HTML/CSS próprios (`ColumnChart.vue`, `CategoryCompare.vue`): sem biblioteca de gráficos
 - zod v4 para validar o JSON ao ler e antes de gravar
 - Vitest; ESLint (flat config) + Prettier
-- electron-builder (NSIS com atalho na área de trabalho e no menu Iniciar)
+- electron-builder: instalador NSIS com atalho na área de trabalho e no menu Iniciar (`npm run dist:win`) e
+  versão portátil, um `.exe` sem instalar (`npm run dist:portable`). Os dois usam `%APPDATA%\Controle de Gastos`.
+  Dá para gerar no Linux (o electron-builder 26 edita o `.exe` com `resedit`, sem Wine).
 - O pacote `electron` 45 não baixa o programa no `npm install`, só traz o comando `install-electron`:
   o script `postinstall` do `package.json` chama esse comando.
 - Dependência de produção: só `zod` (o main usa em tempo de execução). O resto vai compilado na interface.
@@ -199,7 +201,8 @@ Base em `docs/REDESIGN-B.md` e mockups em `docs/redesign/`. Onde este arquivo di
 - Atalhos: `N` gasto, `E` entrada, `R` reserva, `Alt+←/→` mês, `Ctrl+Alt+G` global, `Enter` / `Ctrl+Enter` /
   `Esc`, `?` lista de atalhos.
 - Bandeja: fechar no X esconde (configurável); menu Abrir / Lançamento rápido / Sair. "Iniciar com o
-  Windows" (desligado por padrão) abre com `--hidden`.
+  Windows" (desligado por padrão) abre com `--hidden`; na versão portátil registra o caminho do `.exe` de
+  verdade (`PORTABLE_EXECUTABLE_FILE`), não a pasta temporária onde ele se descompacta.
 - Prévia no navegador (`npm run preview:web`): mesma interface, `api/index.ts` troca a ponte por
   localStorage com dados fictícios (`api/demo.ts`).
 

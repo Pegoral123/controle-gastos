@@ -1,7 +1,7 @@
 {
   "name": "controle-gastos",
   "productName": "Controle de Gastos",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Controle financeiro mensal e relatório do mês, com dados locais em JSON.",
   "main": "./out/main/index.js",
   "author": "Jhonathan",
@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dist:win": "npm run build && electron-builder --win",
+    "dist:portable": "npm run build && electron-builder --win portable --x64",
     "postinstall": "install-electron"
   },
   "dependencies": {
