@@ -60,6 +60,18 @@ export function createDemoDb(now: Date = new Date()): Db {
   goals.forEach((title, i) =>
     db.goals.push({ id: newId(), title, order: i + 1, archived: false, createdAt: `${first}-01` })
   )
+  // meta concluída em outubro: some dos meses seguintes e aparece em Concluídas
+  const doneGoalId = newId()
+  const doneIn = addMonths(first, 4)
+  db.goals.push({
+    id: doneGoalId,
+    title: 'Organizar os documentos da casa',
+    order: goals.length + 1,
+    archived: false,
+    createdAt: `${first}-01`,
+    completedIn: doneIn
+  })
+  const doneStatuses = ['sem_avanco', 'avancou', 'avancou', 'pausada', 'concluida'] as const
 
   // variações fixas (sem aleatoriedade) para os gráficos terem forma
   const cartao = [82000, 91500, 76000, 104000, 88000, 95000, 61000]
@@ -175,7 +187,10 @@ export function createDemoDb(now: Date = new Date()): Db {
     }
 
     m.goalChecks.forEach((g, gi) => {
-      g.status = statuses[i]![gi] ?? 'sem_avanco'
+      g.status =
+        g.goalId === doneGoalId
+          ? (doneStatuses[i] ?? 'sem_avanco')
+          : (statuses[i]![gi] ?? 'sem_avanco')
       g.note = g.status === 'avancou' && gi === 0 ? 'Duas aulas na semana' : ''
     })
     if (!isCurrent) {

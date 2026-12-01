@@ -109,8 +109,7 @@ const goals = computed(() => {
     .sort((a, b) => a.g!.order - b.g!.order)
 })
 function setStatus(goalId: string, s: GoalStatus): void {
-  const c = month.value?.goalChecks.find((x) => x.goalId === goalId)
-  if (c) c.status = s
+  store.setGoalStatus(key.value, goalId, s)
 }
 function setNote(goalId: string, v: string): void {
   const c = month.value?.goalChecks.find((x) => x.goalId === goalId)

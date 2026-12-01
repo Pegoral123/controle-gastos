@@ -1,6 +1,8 @@
-// Metas: arquivar (sai dos meses abertos a partir do atual), excluir (sai de todos os meses)
-// e desfazer as duas coisas devolvendo os registros nas mesmas posições.
-import type { Db, Goal, GoalCheck } from './schema'
+// Metas: concluir (sai dos meses abertos seguintes), arquivar (sai dos meses abertos a partir do
+// atual), excluir (sai de todos os meses) e desfazer, devolvendo os registros nas mesmas posições.
+import type { Db, Goal, GoalCheck, GoalStatus } from './schema'
+import { addMonths } from './dates'
+import { addGoalToOpenMonths } from './month'
 
 /** Um registro de meta tirado de um mês, com a posição que ocupava. */
 export interface RemovedCheck {
@@ -95,4 +97,99 @@ export function restoreGoal(db: Db, snap: GoalSnapshot): void {
   if (db.goals.some((g) => g.id === snap.goal.id)) return
   db.goals.splice(Math.min(snap.index, db.goals.length), 0, { ...snap.goal })
   restoreChecks(db, snap.checks)
+}
+
+/** O que mudou ao marcar o andamento de uma meta num mês (para o aviso e o "Desfazer"). */
+export interface GoalStatusChange {
+  /** "Concluí": a meta foi encerrada neste mês */
+  completed: boolean
+  /** deixou de estar concluída: volta para os meses abertos seguintes */
+  reopened: boolean
+  /** registros tirados dos meses abertos seguintes (sem andamento nem nota) */
+  removed: RemovedCheck[]
+  /** meses abertos seguintes em que o registro ficou por ter andamento */
+  kept: string[]
+  previous: { status: GoalStatus; completedIn?: string }
+}
+
+/**
+ * Marca o andamento da meta no mês `key`. "Concluí" encerra a meta: ela fica com
+ * `completedIn = key`, sai dos meses abertos seguintes (onde não tem andamento nem nota) e não
+ * entra nos meses criados depois. Trocar "Concluí" por outro andamento no mesmo mês reabre a meta.
+ * Avançou e Parou mantêm a meta ativa. Mês fechado não muda.
+ */
+export function setGoalStatus(
+  db: Db,
+  key: string,
+  goalId: string,
+  status: GoalStatus
+): GoalStatusChange | null {
+  const m = db.months[key]
+  const check = m?.goalChecks.find((c) => c.goalId === goalId)
+  const goal = db.goals.find((g) => g.id === goalId)
+  if (!m || m.closed || !check || !goal) return null
+  const previous = {
+    status: check.status,
+    ...(goal.completedIn ? { completedIn: goal.completedIn } : {})
+  }
+  const out: GoalStatusChange = {
+    completed: false,
+    reopened: false,
+    removed: [],
+    kept: [],
+    previous
+  }
+  check.status = status
+  if (status === 'concluida' && goal.completedIn !== key) {
+    goal.completedIn = key
+    const res = removeGoalFromOpenMonths(db, goalId, addMonths(key, 1))
+    out.removed = res.removed
+    out.kept = res.kept
+    out.completed = true
+  } else if (status !== 'concluida' && goal.completedIn === key) {
+    delete goal.completedIn
+    if (!goal.archived) addGoalToOpenMonths(db, goalId, addMonths(key, 1))
+    out.reopened = true
+  }
+  return out
+}
+
+/** Desfaz `setGoalStatus` (andamento, conclusão e registros tirados). */
+export function undoGoalStatus(
+  db: Db,
+  key: string,
+  goalId: string,
+  change: GoalStatusChange
+): void {
+  const check = db.months[key]?.goalChecks.find((c) => c.goalId === goalId)
+  const goal = db.goals.find((g) => g.id === goalId)
+  if (check) check.status = change.previous.status
+  if (goal) {
+    if (change.previous.completedIn) goal.completedIn = change.previous.completedIn
+    else delete goal.completedIn
+  }
+  restoreChecks(db, change.removed)
+  if (change.reopened && goal?.completedIn) {
+    removeGoalFromOpenMonths(db, goalId, addMonths(goal.completedIn, 1))
+  }
+}
+
+/** Reabre uma meta concluída (aba Metas): volta para os meses abertos depois da conclusão. */
+export function reopenGoal(db: Db, goalId: string): string | null {
+  const goal = db.goals.find((g) => g.id === goalId)
+  if (!goal?.completedIn) return null
+  const from = goal.completedIn
+  delete goal.completedIn
+  if (!goal.archived) addGoalToOpenMonths(db, goalId, addMonths(from, 1))
+  return from
+}
+
+/** Aplica a regra de conclusão às metas já concluídas (ao carregar os dados). Idempotente. */
+export function cleanupCompletedGoals(db: Db): number {
+  let n = 0
+  for (const g of db.goals) {
+    if (g.completedIn)
+      n += removeGoalFromOpenMonths(db, g.id, addMonths(g.completedIn, 1)).removed.length
+  }
+  return n
 }

@@ -47,6 +47,25 @@ const MIGRATIONS: Record<number, Migration> = {
       }
     }
     return data
+  },
+  // v4 → v5: meta ganha completedIn. Regra nova: "Concluí" encerra a meta. A meta cujo último
+  // andamento marcado (sem contar "sem avanço") é "Concluí" fica concluída naquele mês.
+  4: (data) => {
+    const months = (data.months ?? {}) as Record<
+      string,
+      { goalChecks?: Array<{ goalId?: unknown; status?: unknown }> }
+    >
+    const keys = Object.keys(months).sort()
+    for (const g of (data.goals ?? []) as Array<Record<string, unknown>>) {
+      if (g.completedIn) continue
+      let last: { key: string; status: unknown } | null = null
+      for (const k of keys) {
+        const c = months[k]?.goalChecks?.find((x) => x.goalId === g.id)
+        if (c && c.status !== 'sem_avanco') last = { key: k, status: c.status }
+      }
+      if (last?.status === 'concluida') g.completedIn = last.key
+    }
+    return data
   }
 }
 

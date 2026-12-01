@@ -196,9 +196,9 @@ const goals = computed(() => {
     .filter((x) => x.goal)
     .sort((a, b) => (a.goal!.order ?? 0) - (b.goal!.order ?? 0))
 })
+/** "Concluí" encerra a meta (some dos próximos meses); Avançou e Parou mantêm ativa. */
 function setGoal(goalId: string, status: GoalStatus): void {
-  const c = month.value?.goalChecks.find((g) => g.goalId === goalId)
-  if (c) c.status = status
+  store.setGoalStatus(key.value, goalId, status)
 }
 
 // ---------- linhas ----------
