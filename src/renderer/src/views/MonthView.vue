@@ -76,11 +76,16 @@ const byDue = (a: Expense, b: Expense): number => {
 const byDate = <T extends { date: string }>(a: T, b: T): number =>
   a.date < b.date ? -1 : a.date > b.date ? 1 : 0
 
-/** Minhas saídas, a pagar e pagas juntas, por vencimento: marcar não tira a linha do lugar. */
+/** Minhas saídas por vencimento. Marcar como pago leva a linha de "Saídas" para "Pagos". */
 const saidas = computed(() =>
   (month.value?.expenses ?? []).filter((e) => e.paidBy === 'eu').sort(byDue)
 )
 const aPagar = computed(() => saidas.value.filter((e) => e.status === 'pendente'))
+const pagos = computed(() =>
+  saidas.value
+    .filter((e) => e.status === 'pago')
+    .sort((a, b) => ((a.paidAt ?? a.date) < (b.paidAt ?? b.date) ? -1 : 1))
+)
 const porOutros = computed(() =>
   (month.value?.expenses ?? []).filter((e) => e.paidBy === 'outro').sort(byDue)
 )
@@ -215,6 +220,11 @@ function dueNote(e: Expense): string {
 function edit(kind: 'gasto' | 'entrada' | 'guardei', id: string): void {
   ui.editEntry({ monthKey: key.value, kind, id })
 }
+const saidaGroups = computed(() => [
+  { id: 'apagar', title: 'Saídas', items: aPagar.value, total: totals.value?.pendente ?? 0 },
+  { id: 'pagos', title: 'Pagos', items: pagos.value, total: sum(pagos.value) }
+])
+
 // check de 1 clique: grava hoje como dia do pagamento/recebimento (o selo verde mostra e edita)
 const justMarked = reactive(new Set<string>())
 function togglePaid(e: Expense): void {
@@ -395,89 +405,98 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
       <div class="columns">
         <!-- esquerda: saídas e entradas, com check de 1 clique -->
         <div class="flex min-w-0 flex-col gap-8">
-          <Section title="Saídas" :count="saidas.length" :total="money(totals.saidasPrevistas)">
-            <p v-if="!saidas.length" class="caption px-2 py-3">
-              Nenhuma saída.
-              <button v-if="!readonly" class="underline underline-offset-2" @click="lancar()">
-                Lançar gasto
-              </button>
-            </p>
-            <ul v-else>
-              <li
-                v-for="e in saidas"
-                :key="e.id"
-                class="list-row check-row"
-                :class="e.status === 'pago' && 'is-done'"
-              >
-                <CheckButton
-                  :checked="e.status === 'pago'"
-                  :disabled="readonly"
-                  :label="
-                    e.status === 'pago'
-                      ? `Desmarcar ${labelText(e)} como pago`
-                      : `Marcar ${labelText(e)} como pago`
-                  "
-                  @toggle="togglePaid(e)"
-                />
-                <span class="row-date" :title="e.dueDate ? 'Vencimento' : 'Lançado em'">{{
-                  dayMonthLabel(e.dueDate ?? e.date)
-                }}</span>
-                <component
-                  :is="readonly ? 'span' : 'button'"
-                  :type="readonly ? undefined : 'button'"
-                  class="row-main"
-                  :title="readonly ? undefined : 'Editar'"
-                  @click="readonly || edit('gasto', e.id)"
+          <template v-for="grp in saidaGroups" :key="grp.id">
+            <Section
+              v-if="grp.id === 'apagar' || grp.items.length"
+              :title="grp.title"
+              :count="grp.items.length"
+              :total="money(grp.total)"
+            >
+              <p v-if="!grp.items.length" class="caption px-2 py-3">
+                <template v-if="saidas.length">Tudo pago.</template>
+                <template v-else>
+                  Nenhuma saída.
+                  <button v-if="!readonly" class="underline underline-offset-2" @click="lancar()">
+                    Lançar gasto
+                  </button>
+                </template>
+              </p>
+              <ul v-else>
+                <li
+                  v-for="e in grp.items"
+                  :key="e.id"
+                  class="list-row check-row"
+                  :class="e.status === 'pago' && 'is-done'"
                 >
-                  <span class="truncate"
-                    >{{ label(e).main
-                    }}<span v-if="label(e).extra" class="text-ink-2">
-                      · {{ label(e).extra }}</span
-                    ></span
-                  >
-                  <span v-if="e.status === 'pendente' && dueNote(e)" class="due-note">
-                    · {{ dueNote(e) }}</span
-                  >
-                </component>
-                <span>
-                  <DateBadge
-                    v-if="e.status === 'pago'"
-                    :date="e.paidAt"
-                    word="pago"
-                    :subject="labelText(e)"
-                    :editable="!readonly"
-                    :pop="justMarked.has(e.id)"
-                    @update="(d) => store.setPaidAt(key, e.id, d)"
+                  <CheckButton
+                    :checked="e.status === 'pago'"
+                    :disabled="readonly"
+                    :label="
+                      e.status === 'pago'
+                        ? `Desmarcar ${labelText(e)} como pago`
+                        : `Marcar ${labelText(e)} como pago`
+                    "
+                    @toggle="togglePaid(e)"
                   />
-                </span>
-                <span v-if="!readonly" class="row-actions">
-                  <button
-                    class="icon-btn"
-                    :aria-label="`Editar ${labelText(e)}`"
-                    @click="edit('gasto', e.id)"
+                  <span class="row-date" :title="e.dueDate ? 'Vencimento' : 'Lançado em'">{{
+                    dayMonthLabel(e.dueDate ?? e.date)
+                  }}</span>
+                  <component
+                    :is="readonly ? 'span' : 'button'"
+                    :type="readonly ? undefined : 'button'"
+                    class="row-main"
+                    :title="readonly ? undefined : 'Editar'"
+                    @click="readonly || edit('gasto', e.id)"
                   >
-                    <PencilLine :size="16" :stroke-width="1.5" />
-                  </button>
-                  <button
-                    class="icon-btn"
-                    :aria-label="`Excluir ${labelText(e)}`"
-                    @click="removeExpense(e)"
-                  >
-                    <Trash2 :size="16" :stroke-width="1.5" />
-                  </button>
-                </span>
-                <span v-else />
-                <span class="num">{{ money(e.amountCents) }}</span>
-              </li>
-            </ul>
-          </Section>
+                    <span class="truncate"
+                      >{{ label(e).main
+                      }}<span v-if="label(e).extra" class="text-ink-2">
+                        · {{ label(e).extra }}</span
+                      ></span
+                    >
+                    <span v-if="e.status === 'pendente' && dueNote(e)" class="due-note">
+                      · {{ dueNote(e) }}</span
+                    >
+                  </component>
+                  <span>
+                    <DateBadge
+                      v-if="e.status === 'pago'"
+                      :date="e.paidAt"
+                      word="pago"
+                      :subject="labelText(e)"
+                      :editable="!readonly"
+                      :pop="justMarked.has(e.id)"
+                      @update="(d) => store.setPaidAt(key, e.id, d)"
+                    />
+                  </span>
+                  <span v-if="!readonly" class="row-actions">
+                    <button
+                      class="icon-btn"
+                      :aria-label="`Editar ${labelText(e)}`"
+                      @click="edit('gasto', e.id)"
+                    >
+                      <PencilLine :size="16" :stroke-width="1.5" />
+                    </button>
+                    <button
+                      class="icon-btn"
+                      :aria-label="`Excluir ${labelText(e)}`"
+                      @click="removeExpense(e)"
+                    >
+                      <Trash2 :size="16" :stroke-width="1.5" />
+                    </button>
+                  </span>
+                  <span v-else />
+                  <span class="num">{{ money(e.amountCents) }}</span>
+                </li>
+              </ul>
+            </Section>
+          </template>
 
           <Section
             title="Entradas"
             :count="entradas.length"
             :total="money(totals.entradasPrevistas)"
             :collapsible="narrow"
-            :open="!narrow"
           >
             <p v-if="!entradas.length" class="caption px-2 py-3">
               Nenhuma entrada.
@@ -562,7 +581,6 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
             :count="reserva.length"
             :total="money(totals.guardado, { sign: true })"
             :collapsible="narrow"
-            :open="!narrow"
           >
             <ul>
               <li v-for="s in reserva" :key="s.id" class="list-row check-row">
@@ -622,7 +640,6 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
             :count="porOutros.length"
             :total="money(sum(porOutros))"
             collapsible
-            :open="false"
           >
             <p class="caption px-2 py-2">Aparece aqui, mas não entra nas suas saídas.</p>
             <ul>
@@ -675,7 +692,6 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
             :title="`Metas de ${monthName.toLowerCase()}`"
             :count="narrow ? goals.length : undefined"
             :collapsible="narrow"
-            :open="!narrow"
           >
             <template v-if="!narrow" #aside>
               <RouterLink to="/metas" class="btn-secondary h-7 px-2">+ Meta</RouterLink>
@@ -716,7 +732,6 @@ const stepFixasDone = computed(() => store.db?.recurring.some((r) => r.type === 
             v-if="categories.top.length"
             title="Para onde foi"
             :collapsible="narrow"
-            :open="!narrow"
             :summary="
               categories.top[0]
                 ? `${categories.top[0].name} ${pct(categories.top[0].cents, categories.total)}`
