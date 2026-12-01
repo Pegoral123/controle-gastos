@@ -18,7 +18,10 @@ import type { QuickEntry, QuickResult } from '@shared/api'
 import { todayIso } from '@shared/dates'
 import { createStorage } from './storage/store'
 
-const APP_ID = 'br.jhonathan.controlegastos'
+// Igual ao appId do electron-builder.yml (o instalador grava esse ID no atalho do Menu Iniciar).
+// Trocado na 1.2.2: o ID antigo ficou associado no Windows ao electron.exe do modo dev (ícone errado
+// na barra de tarefas) e um ID novo começa sem nada guardado.
+const APP_ID = 'br.jhonathan.controledegastos.app'
 const SHORTCUT = 'CommandOrControl+Alt+G'
 const SHORTCUT_LABEL = 'Ctrl+Alt+G'
 const isDev = !app.isPackaged

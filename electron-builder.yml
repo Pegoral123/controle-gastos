@@ -1,4 +1,4 @@
-appId: br.jhonathan.controlegastos
+appId: br.jhonathan.controledegastos.app
 productName: Controle de Gastos
 directories:
   output: dist
