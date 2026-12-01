@@ -143,6 +143,7 @@ function onCreateCategory(name: string, done: (id: string | null) => void): void
       ref="form"
       :key="edit ? `${edit.monthKey}-${edit.id}` : 'novo'"
       :kind="ui.entryModal.kind"
+      allow-kind-switch
       :default-month="defaultMonth"
       :initial="initial"
       :editing="!!edit"
@@ -154,6 +155,7 @@ function onCreateCategory(name: string, done: (id: string | null) => void): void
       :error="error"
       @submit="onSubmit"
       @create-category="onCreateCategory"
+      @kind-change="(k) => (ui.entryModal.kind = k)"
     >
       <template v-if="edit" #extra>
         <button type="button" class="btn-text h-9" @click="remove">Excluir</button>

@@ -83,9 +83,10 @@ useHotkeys((e) => {
     return
   }
   if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e)) return
-  if (e.key.toLowerCase() === 'n') {
+  const k = e.key.toLowerCase()
+  if (k === 'n' || k === 'e' || k === 'r') {
     e.preventDefault()
-    ui.openEntry('gasto', routeKey.value)
+    ui.openEntry(k === 'e' ? 'entrada' : k === 'r' ? 'guardei' : 'gasto', routeKey.value)
   } else if (e.key === '?') {
     e.preventDefault()
     ui.shortcutsOpen = !ui.shortcutsOpen
