@@ -3,6 +3,7 @@
 App desktop pessoal (Windows) para controle financeiro mensal + relatório do mês (metas e seções de texto).
 Substitui um bloco de notas que o usuário preenchia todo mês. Uso individual, offline, dados locais em JSON.
 Estado atual: todas as fases implementadas, exceto o importador do .txt antigo (Fase 8, opcional).
+Também lê a fatura do cartão em CSV (Nubank e Itaú) e lança o total no mês.
 
 ## Stack (não trocar sem perguntar)
 
@@ -37,8 +38,9 @@ Estado atual: todas as fases implementadas, exceto o importador do .txt antigo (
 - Backup diário antes da primeira gravação do dia em `backups/financas-YYYY-MM-DD.json`; ficam os 30 mais recentes.
 - Cópias preservadas (nunca apagadas pela rotação): `financas-corrompido-*`, `financas-antes-restaurar-*`,
   `financas-antes-importar-*`.
-- `schemaVersion` + `migrate()` em `src/shared/migrations.ts` (hoje v3; v1→v2 preenche `dueDate`/`paidAt`
-  dos gastos; v2→v3 cria `settings.currencyChanges` vazio).
+- `schemaVersion` + `migrate()` em `src/shared/migrations.ts` (hoje v4; v1→v2 preenche `dueDate`/`paidAt`
+  dos gastos; v2→v3 cria `settings.currencyChanges` vazio; v3→v4 preenche `receivedAt` = `date` das entradas
+  já recebidas).
 - Load com falha (`corrupt` / `invalid` / `future-version`) bloqueia gravações e mostra a tela de recuperação.
 - Gravação com debounce de 400 ms (store `db`, watch profundo). Ao fechar: o main pede `app:flush-request` e
   espera até 2,5 s. Rede de segurança: `beforeunload` grava de forma síncrona (`db:saveSync`) se houver pendência.
@@ -49,7 +51,7 @@ Estado atual: todas as fases implementadas, exceto o importador do .txt antigo (
 ```ts
 type Cents = number
 interface Db {
-  schemaVersion: 3
+  schemaVersion: 4
   settings: { theme: 'system' | 'light' | 'dark'; currencyChanges: { fromMonth: 'YYYY-MM'; currency: 'BRL' | 'EUR' | 'USD' }[]
               monthlyBudgetCents?: Cents; closeToTray: boolean; defaultOtherPayer?: string /* não usado */ }
   categories: { id; name; icon /* emoji */; kind: 'fixa' | 'variavel'; archived: boolean }[]
@@ -60,7 +62,8 @@ interface Db {
   }[]
   goals: { id; title; order: number; deadline?: IsoDate; archived: boolean; createdAt: IsoDate }[]
   months: Record<'YYYY-MM', {
-    incomes:  { id; description; amountCents; date; received: boolean; recurringId?; note? }[]
+    incomes:  { id; description; amountCents; date; received: boolean
+                receivedAt? /* preenchido ao marcar como recebido */; recurringId?; note? }[]
     expenses: { id; description; categoryId; amountCents
                 date        /* dia do lançamento */
                 dueDate?    /* vencimento; pode ser em outro mês (fatura de novembro vence em dezembro) */
@@ -123,7 +126,9 @@ Gráficos (`charts.ts`, tela `ChartsView.vue`):
   (`syncRecurringToOpenMonths`): adiciona onde falta, atualiza o que está a pagar/a receber e remove o que
   ainda está a pagar se a conta foi pausada ou excluída. Meses fechados e lançamentos pagos não mudam.
   Aviso com "Desfazer".
-- Marcar um gasto como pago grava `paidAt` = hoje (editável no selo "pago em"); desmarcar apaga.
+- Marcar um gasto como pago grava `paidAt` = hoje; marcar uma entrada como recebida grava `receivedAt` = hoje.
+  Os dois aparecem no selo verde da linha ("pago 01/12"), que troca a data ao clicar; desmarcar apaga.
+  Entrada lançada já recebida usa a própria data (nunca no futuro).
 - Alertas de vencimento usam `dueDate` (gasto sem vencimento não gera alerta).
 - "Transformar em conta fixa" cria a conta a partir do mês seguinte e liga o lançamento original.
 - Meta nova entra nos meses abertos a partir do mês atual. Categorias são só arquivadas, nunca apagadas.
@@ -135,29 +140,56 @@ Gráficos (`charts.ts`, tela `ChartsView.vue`):
 - Excluir meta apaga a meta e os registros dela em todos os meses, inclusive fechados (sem `goalCheck`
   órfão). Sem modal: aviso com "Desfazer", que devolve tudo nas mesmas posições.
 - Mês fechado fica só leitura e pode ser reaberto; seções vazias não aparecem no resumo.
+- "Fechar mês" fica só no Relatório (decisão do usuário). O Mês mostra "Reabrir mês" quando fechado.
+- Mês novo não abre sozinho: o usuário escolhe "Abrir com as contas fixas" ou "Abrir vazio".
 
-## UX / UI — Direção B (Painel)
+## Fatura do cartão por CSV (`invoice.ts`, tela `InvoiceView.vue`, store `invoice`)
 
-Spec completo em `docs/REDESIGN-B.md`, mockups em `docs/redesign/`. Regras que não se negociam:
+- Nubank: `date,title,amount`, valor entre aspas com vírgula decimal (`"1.144,00"`, negativo `"- 6,25"`);
+  o nome do arquivo traz o vencimento (`Nubank_AAAA-MM-DD.csv`). Itaú: leitura tolerante (separador, cabeçalho
+  em português ou sem cabeçalho, `dd/mm/aaaa`, parcela "03/10" no fim) até termos um arquivo real dele.
+- Grupos: compras do mês (à vista), parceladas ("Parcela 3/6", com o que falta nas próximas), IOF/taxas/estornos
+  e pagamento da fatura anterior (fora do total). Cobrança estornada por inteiro (`Crédito de "X"` do mesmo valor,
+  ou IOF positivo e negativo iguais) sai das listas; estorno parcial continua nos ajustes.
+- Mês da fatura = mês com mais compras à vista (a fatura de novembro vence em dezembro e fica em novembro).
+- Ao ler, o total vai direto para o gasto do cartão do mês (com "Desfazer"): o gasto de Cartão que já cita o
+  banco; senão o único de Cartão sem banco ("Fatura do cartão" vira "Fatura Nubank"); senão cria um novo, a pagar.
+  Trocar banco ou mês na tela desfaz e lança de novo. As linhas do CSV não são salvas, só o total.
 
-- **Hierarquia por tipografia e espaço**, não por cor ou ícone. Sem cards, gradiente, sombra decorativa,
-  ícone em círculo ou borda colorida.
+## UX / UI — Painel (Direção B com quadros e ícones)
+
+Base em `docs/REDESIGN-B.md` e mockups em `docs/redesign/`. Onde este arquivo diz diferente, vale este arquivo
+(quadros, ícones no menu e verde de "feito" foram pedidos pelo usuário depois do redesign). Regras:
+
+- **Hierarquia por tipografia e espaço.** Quadros (`StatCard.vue`: borda fina, fundo `--surface`, ícone +
+  rótulo, valor grande, legenda) só nos resumos do topo: 4 no Mês (Entradas, Saídas, Guardado, Sobra) e 4 na
+  Fatura. No Mês o valor é o realizado (recebido, pago, guardado, sobra realizada) e a legenda diz o que falta
+  ou a prevista. Nas listas e nas outras telas, sem card. Nada de gradiente, sombra decorativa, ícone em círculo
+  ou borda colorida.
 - **Nenhum emoji.** O campo `icon` das categorias continua no JSON, mas não é exibido nem editado.
-- **Ícones só em ações** (Lucide, traço 1.5, 16px): `PencilLine`, `Trash2`, `Search`, `X`, `ChevronLeft/Right`,
-  `Copy`. O resto é texto. Botão só com ícone tem `aria-label`.
-- **Uma cor de destaque** (`--accent`) só em: botão primário, foco, toggle ligado, valor da sobra no topo do
-  Mês, fatia "livre" da barra (e item ativo da navegação, se precisar). Nada de vermelho/verde para dinheiro.
+- **Ícones Lucide** (traço 1.5–1.75, 16–17px) em ações (`PencilLine`, `Trash2`, `Search`, `X`,
+  `ChevronLeft/Right`, `Copy`), no menu (Mês `CalendarDays`, Relatório `FileText`, Contas fixas `Repeat`,
+  Metas `Target`, Histórico `History`, Gráficos `ChartColumn`, Fatura `ReceiptText`, Configurações `Settings`)
+  e nos quadros (`ArrowDown`, `ArrowUp`, `Landmark`, `TrendingUp/Down`…). Botão só com ícone tem `aria-label`.
+- **Cor de destaque** (`--accent`) em: botão primário, foco, toggle ligado, check marcado, valor da sobra no topo
+  do Mês, fatia "livre" da barra. **Verde de "feito"** (`--ok-bg`/`--ok-text`) só no selo de pago/recebido e no
+  indicador de salvo (check verde que pulsa a cada gravação). Nada de vermelho/verde para valores de dinheiro.
 - **Números** com `tabular-nums`, à direita em listas/tabelas. Negativo = "−" (U+2212) + palavra
   ("Faltam", "(negativo)"). Formatação só por `src/renderer/src/format.ts` (`money`, `plural`, `headline`).
 - Tokens em `styles/main.css` (`.dark` / `.light` no `<html>`), Inter embutida (offline).
-- Navegação lateral só com texto (184px): Mês, Relatório, Contas fixas, Metas, Histórico, Gráficos · Ajustes.
+- Navegação lateral com ícone + texto (184px): Mês, Relatório, Contas fixas, Metas, Histórico, Gráficos, Fatura ·
+  Configurações (rota `/configuracoes`; `/ajustes` e `/config` redirecionam).
   Abaixo de 760px vira barra no topo (mês, Menu, Lançar), seções recolhidas, diálogos em tela cheia.
   Mínimo da janela: 400px.
+- Mês: saídas a pagar e pagas numa lista só, por vencimento (marcar não tira a linha do lugar); entradas igual.
+  Círculo de check marca com 1 clique; clicar na descrição abre a edição; metas com botões de 1 clique.
 - Ações de linha aparecem no hover e no foco (`.row-actions` com largura zero, não `visibility:hidden`,
   para o Tab alcançar os botões).
-- Um só formulário de lançar/editar (`EntryForm`) no diálogo e na janela rápida. Edição pelo lápis;
-  excluir com "Desfazer"; confirmação (modal) só para restaurar, importar e trocar moeda.
-- Atalhos: `N` lançar, `Alt+←/→` mês, `Ctrl+Alt+G` global, `Enter` / `Ctrl+Enter` / `Esc`, `?` lista de atalhos.
+- Um só formulário de lançar/editar (`EntryForm`) no diálogo e na janela rápida, com abas Gasto · Entrada ·
+  Reserva ao lançar (botão "Lançar"). Edição pela descrição ou pelo lápis; excluir com "Desfazer"; confirmação
+  (modal) só para restaurar, importar e trocar moeda.
+- Atalhos: `N` gasto, `E` entrada, `R` reserva, `Alt+←/→` mês, `Ctrl+Alt+G` global, `Enter` / `Ctrl+Enter` /
+  `Esc`, `?` lista de atalhos.
 - Bandeja: fechar no X esconde (configurável); menu Abrir / Lançamento rápido / Sair. "Iniciar com o
   Windows" (desligado por padrão) abre com `--hidden`.
 - Prévia no navegador (`npm run preview:web`): mesma interface, `api/index.ts` troca a ponte por
@@ -166,7 +198,7 @@ Spec completo em `docs/REDESIGN-B.md`, mockups em `docs/redesign/`. Regras que n
 ## Testes
 
 - `src/shared/__tests__/`: dinheiro, datas, cálculos (teste de aceitação com valores FICTÍCIOS), mês, migração, CSV,
-  gráficos (`charts.test.ts`), rótulos (`labels.test.ts`) e metas (`goals.test.ts`).
+  gráficos (`charts.test.ts`), rótulos (`labels.test.ts`), metas (`goals.test.ts`) e fatura (`invoice.test.ts`).
 - `src/main/storage/__tests__/`: escrita atômica, rotação de backups, arquivo corrompido, restauração, importação.
 - Nunca usar valores reais do usuário em testes ou fixtures.
 
@@ -179,4 +211,5 @@ Spec completo em `docs/REDESIGN-B.md`, mockups em `docs/redesign/`. Regras que n
 
 ## Fora do escopo (por enquanto)
 
-Importador do .txt antigo (Fase 8), orçamento por categoria, compras parceladas, senha/criptografia.
+Importador do .txt antigo (Fase 8), orçamento por categoria, controle de compras parceladas no modelo de dados
+(a Fatura só mostra as parcelas que vêm no CSV), senha/criptografia.
