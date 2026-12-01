@@ -113,6 +113,14 @@ export function createDemoDb(now: Date = new Date()): Db {
         aluguel.received = false
         delete aluguel.receivedAt
       }
+      // uma conta paga adiantada hoje, para o selo verde "pago" aparecer no mês atual
+      const early = m.expenses
+        .filter((e) => e.status === 'pendente' && e.categoryId !== cat('Internet'))
+        .sort((a, b) => ((a.dueDate ?? a.date) < (b.dueDate ?? b.date) ? -1 : 1))[0]
+      if (early) {
+        early.status = 'pago'
+        early.paidAt = today
+      }
     }
 
     const add = (categoryId: string, description: string, cents: number, d: number) => {
@@ -146,13 +154,16 @@ export function createDemoDb(now: Date = new Date()): Db {
     add(cat('Lazer'), 'Cinema e lanche', lazer[i]!, 14)
     add(cat('Transporte'), 'Passagens', transporte[i]!, 2)
 
-    m.savings.push({
-      id: newId(),
-      description: 'Reserva',
-      amountCents: guardei[i]!,
-      date: day(6),
-      type: 'deposito'
-    })
+    // no mês atual, o depósito na reserva só entra depois do dia 6 (nada com data futura)
+    if (!isCurrent || day(6) <= today) {
+      m.savings.push({
+        id: newId(),
+        description: 'Reserva',
+        amountCents: guardei[i]!,
+        date: day(6),
+        type: 'deposito'
+      })
+    }
     if (i === 3) {
       m.savings.push({
         id: newId(),
