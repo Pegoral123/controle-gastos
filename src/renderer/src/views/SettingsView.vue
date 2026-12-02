@@ -221,13 +221,15 @@ function demoReset(): void {
       <div class="setting">
         <div>
           <div class="setting-label">Tema</div>
-          <div class="setting-desc">"Sistema" acompanha o modo claro/escuro do Windows.</div>
+          <div class="setting-desc">
+            Padrão: o roxo do ícone. Escuro: quase preto, com o mesmo roxo.
+          </div>
         </div>
         <Seg
           v-model="s.theme"
           label="Tema"
           :options="[
-            { value: 'system', label: 'Sistema' },
+            { value: 'system', label: 'Padrão' },
             { value: 'light', label: 'Claro' },
             { value: 'dark', label: 'Escuro' }
           ]"
@@ -573,6 +575,10 @@ function demoReset(): void {
   gap: 24px;
   padding: 14px 8px;
   border-bottom: 1px solid var(--line);
+}
+/* o controle da direita não encolhe quando a descrição é longa */
+.setting > :last-child {
+  flex-shrink: 0;
 }
 @media (max-width: 559px) {
   .setting {

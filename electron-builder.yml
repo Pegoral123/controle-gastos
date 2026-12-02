@@ -1,4 +1,4 @@
-appId: br.jhonathan.controlegastos
+appId: br.jhonathan.controledegastos.app
 productName: Controle de Gastos
 directories:
   output: dist
@@ -15,7 +15,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  icon: build/icon.png
+  icon: build/icon.ico
 # versão portátil (npm run dist:portable): um .exe só, sem instalar; os dados ficam no mesmo lugar
 # do app instalado (%APPDATA%\Controle de Gastos)
 portable:

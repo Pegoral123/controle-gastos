@@ -8,7 +8,6 @@ import {
   ipcMain,
   Menu,
   nativeImage,
-  nativeTheme,
   Notification,
   shell,
   Tray,
@@ -19,7 +18,10 @@ import type { QuickEntry, QuickResult } from '@shared/api'
 import { todayIso } from '@shared/dates'
 import { createStorage } from './storage/store'
 
-const APP_ID = 'br.jhonathan.controlegastos'
+// Igual ao appId do electron-builder.yml (o instalador grava esse ID no atalho do Menu Iniciar).
+// Trocado na 1.2.2: o ID antigo ficou associado no Windows ao electron.exe do modo dev (ícone errado
+// na barra de tarefas) e um ID novo começa sem nada guardado.
+const APP_ID = 'br.jhonathan.controledegastos.app'
 const SHORTCUT = 'CommandOrControl+Alt+G'
 const SHORTCUT_LABEL = 'Ctrl+Alt+G'
 const isDev = !app.isPackaged
@@ -50,12 +52,41 @@ if (!app.requestSingleInstanceLock()) {
 function start(): void {
   const storage = createStorage(dataDir)
 
-  app.setAppUserModelId(APP_ID)
+  // O Windows agrupa a barra de tarefas pelo AppUserModelID e guarda, para cada ID, o atalho fixado e o
+  // ícone. Em desenvolvimento quem roda é o electron.exe: com o mesmo ID, um atalho fixado no dev passava
+  // a valer para o app de verdade (ícone do Electron ou em branco). Por isso o dev tem um ID só dele.
+  const appUserModelId = isDev ? `${APP_ID}.dev` : APP_ID
+  app.setAppUserModelId(appUserModelId)
   if (!isDev) Menu.setApplicationMenu(null)
 
   const resource = (name: string): string => path.join(app.getAppPath(), 'resources', name)
-  const appIcon = (): Electron.NativeImage => nativeImage.createFromPath(resource('icon.png'))
-  const bg = (): string => (nativeTheme.shouldUseDarkColors ? '#121417' : '#f4f5f7')
+  // ícone do gato: no Windows o .ico (16 a 256 px, nítido em qualquer escala); fora dele, PNG
+  const win = process.platform === 'win32'
+  const appIcon = (): Electron.NativeImage =>
+    nativeImage.createFromPath(resource(win ? 'icon.ico' : 'icon.png'))
+  // mesmo fundo do tema escolhido (--bg), para a janela não piscar ao abrir
+  const bg = (): string => {
+    const t = storage.current()?.settings.theme
+    return t === 'light' ? '#faf9fc' : t === 'dark' ? '#07050b' : '#13111a'
+  }
+  // Barra de tarefas do Windows: no zip portátil não há atalho no Menu Iniciar ligado ao ID; a janela
+  // diz qual ícone, nome e comando usar (é o que o Windows grava ao fixar na barra). Na versão de um
+  // .exe só, o .exe de verdade é PORTABLE_EXECUTABLE_FILE (o processo roda numa pasta temporária).
+  const taskbarDetails = (w: BrowserWindow): void => {
+    if (!win) return
+    if (!app.isPackaged) {
+      w.setAppDetails({ appId: appUserModelId, appIconPath: resource('icon.ico'), appIconIndex: 0 })
+      return
+    }
+    const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
+    w.setAppDetails({
+      appId: appUserModelId,
+      appIconPath: exe,
+      appIconIndex: 0,
+      relaunchCommand: `"${exe}"`,
+      relaunchDisplayName: 'Controle de Gastos'
+    })
+  }
 
   const webPreferences = (): WebPreferences => ({
     preload: path.join(__dirname, '../preload/index.js'),
@@ -116,6 +147,7 @@ function start(): void {
       webPreferences: webPreferences()
     })
     harden(mainWindow)
+    taskbarDetails(mainWindow)
     mainWindow.once('ready-to-show', () => {
       if (!startHidden) mainWindow?.show()
     })
@@ -168,7 +200,8 @@ function start(): void {
   }
 
   function createTray(): void {
-    tray = new Tray(nativeImage.createFromPath(resource('tray.png')))
+    // tray.png tem 16 px; o Electron pega tray@2x.png (32 px) sozinho em telas com escala 200%
+    tray = new Tray(nativeImage.createFromPath(resource(win ? 'icon.ico' : 'tray.png')))
     tray.setToolTip('Controle de Gastos')
     tray.setContextMenu(
       Menu.buildFromTemplate([

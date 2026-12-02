@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { expenseLabel, expenseLabelText } from '../labels'
+import { expenseLabel, expenseLabelText, savingDescription, savingLabelText } from '../labels'
 
 describe('rótulo do gasto', () => {
   it('sem descrição mostra só a categoria (não duplica)', () => {
@@ -14,5 +14,19 @@ describe('rótulo do gasto', () => {
   })
   it('categoria removida ou ausente', () => {
     expect(expenseLabelText(undefined, 'Mercado')).toBe('Sem categoria · Mercado')
+  })
+})
+
+describe('savingLabel (reserva)', () => {
+  it('tipo primeiro, com maiúscula; descrição depois', () => {
+    expect(savingLabelText('deposito', 'Viagem de férias')).toBe('Guardei · Viagem de férias')
+    expect(savingLabelText('retirada', 'Conserto do carro')).toBe('Retirei · Conserto do carro')
+  })
+  it('sem descrição (ou com a descrição automática antiga) mostra só o tipo', () => {
+    expect(savingLabelText('deposito', '')).toBe('Guardei')
+    expect(savingLabelText('deposito', 'guardei')).toBe('Guardei')
+    expect(savingLabelText('deposito', 'Guardei')).toBe('Guardei')
+    expect(savingLabelText('retirada', 'Retirada')).toBe('Retirei')
+    expect(savingDescription(' Retirada ')).toBe('')
   })
 })

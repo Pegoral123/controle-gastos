@@ -124,6 +124,7 @@ export const MonthSchema = z.object({
 export const CurrencySchema = z.enum(['BRL', 'EUR', 'USD'])
 
 export const SettingsSchema = z.object({
+  /** 'system' aparece como "Padrão" (roxo escuro); 'dark' é o "Escuro" (quase preto). Nome mantido por compatibilidade. */
   theme: z.enum(['system', 'light', 'dark']),
   /**
    * Trocas de moeda, cada uma valendo a partir de um mês. Antes da primeira troca a moeda é real.

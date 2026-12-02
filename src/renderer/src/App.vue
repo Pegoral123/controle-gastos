@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import gato from './assets/gato-128.png'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -15,7 +16,7 @@ import { addMonths, currentMonthKey, monthLabel } from '@shared/dates'
 import { api, isWebPreview } from '@/api'
 import { useDb } from '@/stores/db'
 import { useUi } from '@/stores/ui'
-import { useTheme } from '@/composables/theme'
+import { applyTheme, useTheme } from '@/composables/theme'
 import { useNarrow } from '@/composables/narrow'
 import { isTyping, useHotkeys } from '@/composables/hotkeys'
 import ToastHost from '@/components/ToastHost.vue'
@@ -99,11 +100,7 @@ const offs: Array<() => void> = []
 onMounted(async () => {
   if (isQuickWindow) {
     const db = await api.db.peek()
-    const dark =
-      db?.settings.theme === 'dark' ||
-      (db?.settings.theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-    document.documentElement.classList.toggle('dark', dark)
-    document.documentElement.classList.toggle('light', !dark)
+    applyTheme(db?.settings.theme)
     return
   }
   offs.push(
@@ -137,7 +134,9 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
     <div v-else class="flex h-full" :class="narrow ? 'flex-col' : ''">
       <!-- janela larga: navegação lateral só com texto -->
       <aside v-if="!narrow" class="sidebar">
-        <div class="px-3 pt-5 pb-5 text-[15px] font-bold">Gastos</div>
+        <div class="brand">
+          <img :src="gato" alt="Controle de Gastos" width="34" height="34" class="brand-icon" />
+        </div>
         <nav class="flex flex-col gap-0.5" aria-label="Seções">
           <RouterLink
             v-for="l in nav"
@@ -217,6 +216,16 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
 </template>
 
 <style scoped>
+.brand {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 14px;
+}
+/* pixel art: ampliar sem borrar */
+.brand-icon {
+  border-radius: 7px;
+  image-rendering: pixelated;
+}
 .sidebar {
   display: flex;
   flex-direction: column;
